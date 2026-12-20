@@ -1,0 +1,42 @@
+name: Bug report
+description: Report an app or Wi-Fi selection problem using anonymized data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security vulnerabilities, please use [private reporting](https://github.com/Filbert-Lab/MyBandLock/security/advisories/new).
+        Replace identifiers with fictional names. Omit passwords, network addresses, screenshots of networks, and raw logs.
+  - type: input
+    id: versions
+    attributes:
+      label: App version, Android version and phone model
+      placeholder: MyBandLock 1.0.0, Android 14, phone model (no serial number)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected feature
+      options:
+        - Permissions or scanning
+        - Network selection or approval
+        - Live status
+        - Local storage or reset
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the band, security mode and whether Android had a saved profile if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: Distinguish the registered suggestion from the band actually in use.
+    validations:
+      required: true

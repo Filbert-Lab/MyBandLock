@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="306" viewBox="0 0 1280 306" role="img" aria-labelledby="title desc">
+  <title id="title">MyBandLock</title>
+  <desc id="desc">An offline Android Wi-Fi utility. The 5 and 6 GHz curves are highlighted and the 2.4 GHz curve is muted.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="0.4">
+      <stop stop-color="#082925"/><stop offset="1" stop-color="#10443d"/>
+    </linearGradient>
+    <linearGradient id="wave" x2="0" y2="1">
+      <stop stop-color="#7be9c0" stop-opacity=".38"/><stop offset="1" stop-color="#7be9c0" stop-opacity=".01"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#97e0c9" opacity=".19"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="306" rx="28" fill="url(#bg)"/>
+  <rect x="620" y="12" width="632" height="282" fill="url(#dots)"/>
+  <g transform="translate(53 74) scale(2.05)">
+    <rect width="48" height="48" rx="14" fill="#8ceec7"/>
+    <path d="M8 16Q24 2 40 16M13 21Q24 11 35 21M19 29V27A5 5 0 0 1 29 27V29" fill="none" stroke="#103b38" stroke-width="3.1" stroke-linecap="round"/>
+    <rect x="16" y="28" width="16" height="10" rx="2.5" fill="#103b38"/>
+    <rect x="22.5" y="31" width="3" height="4" rx="1" fill="#8ceec7"/>
+  </g>
+  <g font-family="Segoe UI,Helvetica,Arial,sans-serif">
+    <text x="177" y="150" fill="#f4fffa" font-size="72" font-weight="700" letter-spacing="-3">MyBandLock</text>
+    <text x="55" y="225" font-size="26" fill="#b3dcd0">Android 11+   ·   Offline   ·   No root</text>
+  </g>
+  <path d="M643 224H1233" stroke="#689289" stroke-width="1.5"/>
+  <path d="M646 224C706 224 692 146 747 146S793 224 845 224" stroke="#84aaa2" fill="none" stroke-width="3" stroke-dasharray="6 6"/>
+  <path d="M802 224C879 224 865 83 930 83S984 224 1060 224Z" fill="url(#wave)"/>
+  <path d="M802 224C879 224 865 83 930 83S984 224 1060 224" fill="none" stroke="#8ceec7" stroke-width="4"/>
+  <path d="M989 224C1064 224 1055 111 1119 111S1165 224 1231 224Z" fill="url(#wave)"/>
+  <path d="M989 224C1064 224 1055 111 1119 111S1165 224 1231 224" fill="none" stroke="#cdffab" stroke-width="4"/>
+  <g stroke-width="4" stroke="#10443d">
+    <circle cx="930" cy="83" r="9" fill="#8ceec7"/><circle cx="1119" cy="111" r="9" fill="#cdffab"/>
+  </g>
+  <g text-anchor="middle" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="22" font-weight="600">
+    <text x="747" y="258" fill="#a5c7bd">2.4 GHz</text>
+    <text x="930" y="258" fill="#8ceec7">5 GHz</text>
+    <text x="1119" y="258" fill="#cdffab">6 GHz</text>
+  </g>
+</svg>
