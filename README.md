@@ -73,7 +73,7 @@ MyBandLock solves this with **full architectural transparency**:
 | --- | --- |
 | **Per-network band locking** | Choose **6 / 5 GHz** (prefers 6 GHz, steps down to 5 GHz), **5 GHz only**, **6 GHz only**, or **2.4 GHz only** for each saved network. |
 | **Zero-disconnect Stabil mode (`Stabil (tanpa putus)`)** | Pins 5/6 GHz on every connect/wake and never force-disconnects an active Wi-Fi session on Android 11–15—ideal for online gaming, voice calls, and livestreams. |
-| **Aggressive Force mode (`Paksa ketat`)** | Immediately pulls your phone back to the locked band (`0 ms` first trigger, `5 s` retry floor, dedicated `3 s` rescue scan) whenever firmware roams to 2.4 GHz, never parking on the wrong band. |
+| **Strict mode (`Paksa ketat`)** | With **5 GHz saja**, keep a 5 GHz suggestion even during signal loss. No automatic disconnect or forced retry. Android can stay on another band until it roams or reconnects. Other strict targets may force a reconnect. |
 | **Smart mesh roaming** | Automatically moves between router and mesh/repeater nodes on your target band when another AP is **≥ +8 dB stronger**, with hysteresis to avoid flapping. |
 | **Android 16+ hardware BSSID blocking** | On API 36+, calls `WifiManager.disallowCurrentSuggestedNetwork` with `BlockingOption.setBlockingBssidOnly(true)` so Android pushes the wrong-band BSSID straight to `WifiBlocklistMonitor` / chip firmware—zero extra permissions. |
 | **Live RF telemetry instrument** | Precision Apple-inspired Light & OLED Dark interface ([DESIGN.md](DESIGN.md)) with 4-bar RSSI meter, tabular `MHz` / `dBm` / `Mbps` metrics, live BSSID, connection source (*Saran MyBandLock* vs *Profil Android*), and one-tap **Paksa kunci**. |
@@ -92,11 +92,11 @@ MyBandLock solves this with **full architectural transparency**:
   │ Start │                            │  LOCKED  │
   └───────┘ ──┐                        │ pinned   │ ◀───┐  firmware roamed off band:
               │ target band absent     │ BSSID    │     │  • Stabil: stays online (no drop)
-              ▼                        └──────────┘     │  • Paksa ketat: immediate pull-back (5 s floor)
+              ▼                        └──────────┘     │  • Paksa ketat: keep current link for 5 GHz only
        ┌──────────────┐   weak / gone       │  ▲        │  • API 36+: BSSID firmware blocklist
        │ SAFE FALLBACK│ ◀───────────────────┘  │        │
        │  (any band*) │ ───────────────────────┴────────┘  target band strong again
-       └──────────────┘        * "Stabil (tanpa putus)" only. "Paksa ketat" never parks on 2.4 GHz.
+       └──────────────┘        * "Stabil (tanpa putus)" only. Android controls the active band.
 ```
 
 ### Auditable architecture
@@ -106,7 +106,7 @@ Every sensitive responsibility is isolated into a small, readable Kotlin file:
 | File | Responsibility |
 | --- | --- |
 | [`WifiBandController.kt`](app/src/main/java/app/mybandlock/WifiBandController.kt) | Single auditable entry point for scanning, `NetworkCallback` / L2 roam broadcasts, suggestion pinning, `forceRepin`, and API 36+ BSSID blocklisting |
-| [`LockPolicy.kt`](app/src/main/java/app/mybandlock/LockPolicy.kt) | Pure Kotlin state machine for band selection, smart roaming, Strict 0 ms recovery, Safe Fallback, and backoff/reset rules (100% unit tested) |
+| [`LockPolicy.kt`](app/src/main/java/app/mybandlock/LockPolicy.kt) | Pure Kotlin state machine for band selection, smart roaming, 5 GHz link preservation, Safe Fallback, and backoff/reset rules (100% unit tested) |
 | [`LockEngine.kt`](app/src/main/java/app/mybandlock/LockEngine.kt) | Orchestrates policy ticks, service sync, auth-timeout resilience, and alert management |
 | [`LockService.kt`](app/src/main/java/app/mybandlock/LockService.kt) | Lightweight `FOREGROUND_SERVICE_LOCATION` watcher with conservative scan budgeting |
 | [`WatchdogJobService.kt`](app/src/main/java/app/mybandlock/WatchdogJobService.kt) | Zero-dependency 15-minute `JobScheduler` watchdog (no WorkManager bloat) |
@@ -172,7 +172,7 @@ Android prioritizes networks you manually saved in System Wi-Fi Settings over ap
 <details>
 <summary><strong>Why can Android 11–15 still momentarily touch 2.4 GHz before recovering?</strong></summary>
 
-On Android 11–15, Wi-Fi chip firmware or router Band Steering can perform autonomous Layer-2 roaming inside a shared SSID, and Android's system API to disable per-SSID roaming (`setPerSsidRoamingMode`) is restricted to Device Owners / system apps. Use **Stabil (tanpa putus)** if you want zero mid-game/mid-call disconnects (plus one-tap **Paksa kunci** whenever needed), or **Kunci ketat** for guarded anti-thrash recovery when 5/6 GHz is strong (`≥ −70 dBm`). On **Android 16+**, MyBandLock blocks the 2.4 GHz BSSID directly in Android's firmware blocklist. For a 100% physical hardware guarantee on Android 11–15, splitting 5 GHz and 2.4 GHz into separate SSIDs (and choosing a clean 5 GHz channel on your router) is the only hardware-level switch.
+For continuity, select **5 GHz saja** and **Paksa ketat**. The app keeps the suggestion on 5 GHz and leaves an active connection alone. The manual **Paksa kunci** button may disconnect Wi-Fi. Android and the router can still change bands. A dedicated 5 GHz SSID gives stronger separation when available.
 </details>
 
 <details>

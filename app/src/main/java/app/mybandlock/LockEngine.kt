@@ -199,7 +199,13 @@ internal object LockEngine {
         val pw = runCatching { store.passwordFor(profile) }.getOrNull()
             ?: return "Sandi terenkripsi tidak tersedia. Hapus profil dan atur ulang."
         val aps = wifi.cached(MAX_SCAN_AGE_MS).orEmpty().filter { it.ssid == ssid }
-        val target = LockPolicy.bestTargetAp(aps, -95, profile.targetBand, profile.allowedBssids)?.bssid
+        val current = wifi.readCurrentConnection() ?: mutableRuntime.value.connection
+        if (current?.matches(profile) == true) return "Sudah terhubung ke band pilihan."
+        val target = if (profile.targetBand == TargetBand.FIVE_ONLY) {
+            LockPolicy.bestTargetAp(aps.filter { profile.security in it.supportedForBand },
+                -70, profile.targetBand, profile.allowedBssids, 15_000L)?.bssid
+                ?: return "Belum ada sinyal 5 GHz kuat dan baru. Pindai ulang di dekat router."
+        } else LockPolicy.bestTargetAp(aps, -95, profile.targetBand, profile.allowedBssids)?.bssid
             ?: LockPolicy.anyTargetAp(aps, profile.targetBand, profile.allowedBssids)?.bssid
             ?: profile.allowedBssids.firstOrNull()
             ?: mutableRuntime.value.states[ssid]?.pinnedBssid
@@ -288,7 +294,7 @@ internal object LockEngine {
                 if (conn != null && conn.ssid == profile.ssid) {
                     connectedOnProfile = true
                 }
-                val mine = allAps.filter { it.ssid == profile.ssid }
+                val mine = allAps.filter { it.ssid == profile.ssid && profile.security in it.supportedForBand }
                 val targetAps = mine.filter { ap ->
                     profile.targetBand.matches(ap.band) &&
                         (profile.allowedBssids.isEmpty() || ap.bssid.lowercase() in profile.allowedBssids)
@@ -303,7 +309,14 @@ internal object LockEngine {
                     supportsFirmwareBssidBlock = Build.VERSION.SDK_INT >= 36
                 )
                 val decision = LockPolicy.decide(profile.ssid, prev, mine, conn, now, policyConfig)
-                val hasSuggestion = wifi.registeredForSsid(profile.ssid).isNotEmpty()
+                val registered = wifi.registeredForSsid(profile.ssid)
+                val hasSuggestion = registered.isNotEmpty()
+                val fiveOnly = profile.targetBand == TargetBand.FIVE_ONLY
+                val liveProfile = conn?.ssid == profile.ssid
+                val pin = decision.state.pinnedBssid
+                val reconcile = fiveOnly && !liveProfile && pin != null &&
+                    (registered.size != 1 || !registered.single().bssid?.toString().equals(pin, true))
+                var applied = true
 
                 when (val action = decision.action) {
                     is LockAction.Pin -> {
@@ -312,9 +325,13 @@ internal object LockEngine {
                             profile.security,
                             pw,
                             action.bssid,
-                            disconnectOld = true
+                            disconnectOld = false,
+                            preserveExisting = fiveOnly && liveProfile
                         )
-                        if (err != null) lastErr = err
+                        if (err != null) {
+                            lastErr = err
+                            applied = false
+                        }
                     }
                     is LockAction.ForceRepin -> {
                         val canBlockFirmwareBssid = conn != null &&
@@ -343,7 +360,9 @@ internal object LockEngine {
                         if (err != null) lastErr = err
                     }
                     LockAction.None -> {
-                        if (!hasSuggestion && !decision.state.authFailed) {
+                        val waitingForFive = profile.targetBand == TargetBand.FIVE_ONLY &&
+                            decision.state.pinnedBssid == null && decision.state.fallbackSince == null
+                        if ((!hasSuggestion || reconcile) && !waitingForFive && !decision.state.authFailed) {
                             val err = wifi.setPinnedSuggestion(
                                 profile.ssid,
                                 profile.security,
@@ -356,7 +375,7 @@ internal object LockEngine {
                     }
                 }
 
-                currentMap[profile.ssid] = decision.state
+                currentMap[profile.ssid] = if (applied) decision.state else prev
                 if (decision.state.needsFreshScan) requestFreshScan = true
                 val wrongSince = decision.state.wrongBandSince
                 if (wrongSince != null) {
@@ -430,8 +449,8 @@ internal object LockEngine {
             state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${focused.targetBand.shortLabel}…"
             state.waitingCooldown -> "Menarik kembali ke ${focused.targetBand.shortLabel}…"
             state.wrongBandSince != null -> "Memantau kestabilan ${focused.targetBand.shortLabel}…"
-            state.borderlineSignal -> "Menjaga koneksi tanpa putus"
-            state.pinnedBssid != null && conn != null && conn.ssid == focused.ssid &&
+            state.borderlineSignal -> "Di luar target · menunggu perpindahan Android"
+            state.pinnedBssid != null && conn != null && conn.matches(focused) &&
                 conn.bssid.equals(state.pinnedBssid, ignoreCase = true) ->
                 "Terkunci · ${band(conn.frequency).label}"
             state.fallbackSince != null -> "Fallback · menunggu ${focused.targetBand.shortLabel}"

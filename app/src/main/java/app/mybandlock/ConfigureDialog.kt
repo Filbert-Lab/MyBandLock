@@ -95,7 +95,11 @@ internal fun ConfigureDialog(
                         enabled = !busy,
                         onSelect = chooseFallback
                     )
-                    Hint(draft.fallbackMode.description)
+                    Hint(
+                        if (draft.targetBand == TargetBand.FIVE_ONLY && draft.fallbackMode == FallbackMode.STRICT)
+                            "Hanya menyarankan 5 GHz. Jika Android pindah band, koneksi tetap dijaga sampai Android beralih atau menyambung ulang."
+                        else draft.fallbackMode.description
+                    )
                 }
 
                 Box {

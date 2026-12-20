@@ -2,6 +2,12 @@
 
 All notable changes to **MyBandLock** are documented here.
 
+## 1.1.3 · Unreleased
+
+- Strict 5 GHz profiles keep their target without repeatedly disconnecting an active link. Android still controls roaming and can remain on 2.4 GHz.
+- Keep the current 5 GHz mesh node during temporary signal drops and incomplete scans. Avoid tearing down existing suggestions before a replacement is accepted.
+- Filter candidates by security mode and add regression tests for missing, stale and weak signals.
+
 ## [1.1.2](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.2) · 2026-12-20
 
 Faster reconnect recovery and distinct aggressive vs. zero-disconnect lock modes.

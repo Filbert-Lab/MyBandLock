@@ -247,7 +247,7 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
                     ssid = ssid,
                     selectedBssids = selected.map { ap -> ap.bssid.lowercase() }.toSet(),
                     targetBand = defaultBand,
-                    fallbackMode = FallbackMode.SAFE_FALLBACK,
+                    fallbackMode = if (defaultBand == TargetBand.FIVE_ONLY) FallbackMode.STRICT else FallbackMode.SAFE_FALLBACK,
                     security = defaultMode,
                     availableModes = modes,
                     availableBands = availableBands
@@ -293,7 +293,7 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
                     ssid = ssid,
                     selectedBssids = emptySet(),
                     targetBand = defaultBand,
-                    fallbackMode = FallbackMode.SAFE_FALLBACK,
+                    fallbackMode = if (defaultBand == TargetBand.FIVE_ONLY) FallbackMode.STRICT else FallbackMode.SAFE_FALLBACK,
                     security = defaultMode,
                     availableModes = modes,
                     availableBands = availableBands
@@ -348,11 +348,19 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
         val now = state.value
         val draft = now.draft ?: return
         if (!now.access.ready || !validPassword(draft.security, password)) return
+        val selectedForBand = now.groups[draft.ssid].orEmpty().filter {
+            draft.targetBand.matches(it.band) && draft.security in it.supportedForBand &&
+                (draft.selectedBssids.isEmpty() || it.bssid.lowercase() in draft.selectedBssids)
+        }
+        if (selectedForBand.isEmpty()) {
+            notice("Tidak ada AP yang sesuai. Pindai ulang.")
+            return
+        }
         // Auto-band mode (no manual BSSIDs) requires active background lock so the engine can pick BSSIDs.
         val effectiveRemembered = activeBackgroundLock || draft.selectedBssids.isEmpty()
         val profile = NetworkProfile(
             ssid = draft.ssid,
-            allowedBssids = draft.selectedBssids,
+            allowedBssids = selectedForBand.map { it.bssid.lowercase() }.toSet().intersect(draft.selectedBssids),
             targetBand = draft.targetBand,
             fallbackMode = draft.fallbackMode,
             security = draft.security,
@@ -366,8 +374,11 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
             store.saveProfile(profile, password, lockEnabled = true)
             val problem = try {
                 if (effectiveRemembered) {
-                    val aps = wifi.cached(180_000L).orEmpty().filter { it.ssid == profile.ssid }
-                    val initialTarget = LockPolicy.bestTargetAp(
+                    val aps = wifi.cached(180_000L).orEmpty().filter { it.ssid == profile.ssid && profile.security in it.supportedForBand }
+                    val connectedFive = wifi.readCurrentConnection(requireCompleted = true)?.takeIf {
+                        profile.targetBand == TargetBand.FIVE_ONLY && it.matches(profile)
+                    }?.bssid
+                    val initialTarget = connectedFive ?: LockPolicy.bestTargetAp(
                         aps,
                         -82,
                         profile.targetBand,
@@ -375,12 +386,14 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
                     )?.bssid
                         ?: LockPolicy.anyTargetAp(aps, profile.targetBand, profile.allowedBssids)?.bssid
                         ?: profile.allowedBssids.firstOrNull()
-                    wifi.setPinnedSuggestion(
+                    if (initialTarget == null && profile.targetBand == TargetBand.FIVE_ONLY) {
+                        "5 GHz belum terdeteksi. Pindai ulang di dekat router."
+                    } else wifi.setPinnedSuggestion(
                         profile.ssid,
                         profile.security,
                         password,
                         initialTarget,
-                        disconnectOld = true
+                        disconnectOld = false
                     )
                 } else {
                     wifi.setStaticSuggestions(profile, password)

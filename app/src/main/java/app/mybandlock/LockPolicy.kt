@@ -21,7 +21,7 @@ internal enum class FallbackMode(val label: String, val description: String) {
     ),
     STRICT(
         "Paksa ketat",
-        "Selalu memutus dan menarik balik dari band lain ke band target (jeda singkat 5 dtk; bisa putus sesaat bila sinyal tipis)."
+        "Untuk 5 GHz saja, pertahankan saran 5 GHz tanpa memutus koneksi aktif. Target lain dapat memicu sambung ulang."
     )
 }
 
@@ -195,6 +195,45 @@ internal object LockPolicy {
             normalizedAllowed,
             maxAgeMs = config.roamScanMaxAgeMs
         )
+
+        // A strict 5 GHz profile must never tear down a live link or submit an
+        // unrestricted suggestion. A missing scan is not proof of a lost link.
+        if (config.targetBand == TargetBand.FIVE_ONLY) {
+            val live = conn?.takeIf { it.ssid == ssid }
+            val current = live?.bssid?.lowercase()
+            val onFive = live != null && band(live.frequency) == Band.FIVE
+            val allowed = current != null && (normalizedAllowed.isEmpty() || current in normalizedAllowed)
+            val previous = state.pinnedBssid?.lowercase()?.takeIf { id ->
+                (normalizedAllowed.isEmpty() || id in normalizedAllowed) &&
+                    aps.none { it.bssid.equals(id, true) && it.band != Band.FIVE }
+            }
+            if (live != null || config.fallbackMode == FallbackMode.STRICT) {
+                val fresh = bestTargetAp(aps, config.keepMinRssi, config.targetBand,
+                    normalizedAllowed, config.freshScanMaxAgeMs)
+                val target = when {
+                    onFive && allowed -> current
+                    fresh != null -> {
+                        val old = aps.find { it.bssid.equals(previous, true) && it.ageMs <= config.freshScanMaxAgeMs }
+                        if (old != null && old.rssi >= config.keepMinRssi &&
+                            fresh.rssi < old.rssi + config.hysteresisDb) previous else fresh.bssid.lowercase()
+                    }
+                    else -> previous
+                }
+                val matched = onFive && allowed
+                val next = NetworkLockState(
+                    pinnedBssid = target,
+                    hasConnectedOnce = state.hasConnectedOnce,
+                    totalRepins = state.totalRepins,
+                    authFailureCount = state.authFailureCount,
+                    stableOnPinSince = if (matched) state.stableOnPinSince ?: now else null,
+                    savedCopyBlocking = live != null && !matched && live.viaSuggestion == false,
+                    borderlineSignal = live != null && !matched,
+                    needsFreshScan = !matched && fresh == null && target == null
+                )
+                val action = if (target != null && target != previous) LockAction.Pin(target) else LockAction.None
+                return LockDecision(action, next)
+            }
+        }
 
         // Branch A: Not currently pinned (fresh start or in safe fallback).
         if (state.pinnedBssid == null) {
@@ -471,7 +510,7 @@ internal object LockPolicy {
                 )
             }
 
-            // STRICT ("Paksa ketat"): always pull back from the wrong band to the locked target BSSID!
+            // Other strict targets retain the reconnect policy. FIVE_ONLY returns above.
             // 0 ms confirm delay on first jump, flat 5 s safety floor between retries — never parks on 2.4 GHz.
             if (config.fallbackMode == FallbackMode.STRICT) {
                 val freshAps = aps.filter { it.ageMs <= config.freshScanMaxAgeMs }
@@ -691,14 +730,14 @@ internal fun networkStatusLabel(
         val matched = conn != null && conn.matches(profile)
         if (matched) "Saran statis · ${band(conn.frequency).label}" else "Saran statis terdaftar"
     }
-    state.pinnedBssid != null && conn != null && conn.ssid == profile.ssid &&
+    state.pinnedBssid != null && conn != null && conn.matches(profile) &&
         conn.bssid.equals(state.pinnedBssid, ignoreCase = true) ->
         "Terkunci · ${band(conn.frequency).label}"
     state.savedCopyBlocking -> "Tertahan profil Wi-Fi tersimpan Android"
     state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${profile.targetBand.shortLabel}…"
     state.waitingCooldown -> "Menarik kembali ke ${profile.targetBand.shortLabel}…"
     state.wrongBandSince != null -> "Memantau kestabilan ${profile.targetBand.shortLabel}…"
-    state.borderlineSignal -> "Menjaga koneksi tanpa putus · ketuk Paksa kunci bila perlu"
+    state.borderlineSignal -> "Di luar target · menunggu perpindahan Android"
     state.pinnedBssid != null -> "Menunggu ${profile.targetBand.shortLabel}"
     state.fallbackSince != null -> "Fallback · Wi-Fi normal (menunggu ${profile.targetBand.shortLabel})"
     else -> "Memulai kunci…"

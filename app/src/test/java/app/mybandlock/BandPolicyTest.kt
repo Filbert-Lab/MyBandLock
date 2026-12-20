@@ -140,46 +140,55 @@ class BandPolicyTest {
         assertEquals(LockAction.None, d2.action)
         assertTrue(d2.state.borderlineSignal)
 
-        // On Android 16+ (API 36+) with firmware BSSID blocklisting, recovers after 20 s confirm + fresh strong scan.
-        val safeApi36Cfg = safeLegacyCfg.copy(supportsFirmwareBssidBlock = true)
-        val a1 = LockPolicy.decide("TestNet", initial, listOf(ap5Strong, ap2), roamedConn, 10_000L, safeApi36Cfg)
-        assertEquals(LockAction.None, a1.action)
-        val a2 = LockPolicy.decide("TestNet", a1.state, listOf(ap5Strong, ap2), roamedConn, 31_000L, safeApi36Cfg)
-        assertEquals(LockAction.ForceRepin(ap5Strong.bssid, 180), a2.action)
     }
 
-    @Test fun lockPolicyStrictModeAggressivelyForcesBackWith5sFloor() {
-        val ap5Weak = ap(5765, "05", rssi = -81, ageMs = 2_000L)
-        val ap5Stale = ap(5765, "05", rssi = -68, ageMs = 30_000L)
-        val ap2 = ap(2457, "02", rssi = -58, ageMs = 2_000L)
-        val strictCfg = PolicyConfig(targetBand = TargetBand.FIVE_ONLY, fallbackMode = FallbackMode.STRICT)
-        val initial = NetworkLockState(pinnedBssid = ap5Weak.bssid)
-        val roamedConn = Connection("TestNet", ap2.bssid, 2457, -58, validated = true, viaSuggestion = true)
+    @Test fun fiveOnlyNeverCyclesOnWeakStaleMissingOrStrongSignal() {
+        val five = ap(5180, "05")
+        val low = ap(2437, "02")
+        val live = Connection("TestNet", low.bssid, 2437, -45, viaSuggestion = true)
+        for (mode in FallbackMode.entries) for (block in listOf(true, false)) {
+            val cfg = PolicyConfig(TargetBand.FIVE_ONLY, mode, supportsFirmwareBssidBlock = block)
+            var state = NetworkLockState(pinnedBssid = five.bssid)
+            repeat(120) { n ->
+                val scan = when (n % 4) {
+                    0 -> listOf(low, five.copy(ageMs = 90_000L))
+                    1 -> listOf(low, five.copy(rssi = -88))
+                    2 -> listOf(low)
+                    else -> listOf(low, five)
+                }
+                val step = LockPolicy.decide("TestNet", state, scan, live, n * 5_000L, cfg)
+                assertEquals(LockAction.None, step.action)
+                assertEquals(five.bssid, step.state.pinnedBssid)
+                assertEquals(0, step.state.totalRepins)
+                state = step.state
+            }
+        }
+    }
 
-        // First jump: 0 ms confirm delay! Forces back immediately even on stale or weak scan.
-        val d1 = LockPolicy.decide("TestNet", initial, listOf(ap5Stale, ap2.copy(ageMs = 30_000L)), roamedConn, 10_000L, strictCfg)
-        assertEquals(LockAction.ForceRepin(ap5Stale.bssid, 1_800), d1.action)
-        assertEquals(1, d1.state.repinCount)
+    @Test fun strictFiveWaitsForFreshRadioWithoutBroadFallback() {
+        val five = ap(5180, "05")
+        val low = ap(2437, "02")
+        val cfg = PolicyConfig(TargetBand.FIVE_ONLY, FallbackMode.STRICT, setOf(low.bssid, five.bssid))
+        val waiting = LockPolicy.decide("TestNet", NetworkLockState(),
+            listOf(low, five.copy(ageMs = 61_000L)), null, 0, cfg)
+        assertNull(waiting.state.pinnedBssid)
+        assertTrue(waiting.state.needsFreshScan)
+        assertEquals(LockAction.None, waiting.action)
+        val found = LockPolicy.decide("TestNet", waiting.state, listOf(low, five), null, 20_000L, cfg)
+        assertEquals(LockAction.Pin(five.bssid), found.action)
+    }
 
-        // 3 s later -> brief 5 s safety floor holds.
-        val dWait = LockPolicy.decide("TestNet", d1.state, listOf(ap5Weak, ap2), roamedConn, 13_000L, strictCfg)
-        assertEquals(LockAction.None, dWait.action)
-        assertTrue(dWait.state.waitingCooldown)
-
-        // At +5.2 s -> forces back again immediately even at -81 dBm (never parks on 2.4 GHz!).
-        val d2 = LockPolicy.decide("TestNet", dWait.state, listOf(ap5Weak, ap2), roamedConn, 15_200L, strictCfg)
-        assertEquals(LockAction.ForceRepin(ap5Weak.bssid, 1_800), d2.action)
-        assertEquals(2, d2.state.repinCount)
-
-        // Even if 5 GHz temporarily vanishes from scan results, still forces back to pinned BSSID after 5 s.
-        val d3 = LockPolicy.decide("TestNet", d2.state, listOf(ap2), roamedConn, 20_500L, strictCfg)
-        assertEquals(LockAction.ForceRepin(ap5Weak.bssid, 1_800), d3.action)
-
-        // Staying stably connected on 5 GHz for 30 s resets repinCount to 0.
-        val onFive = Connection("TestNet", ap5Weak.bssid, 5765, -70, validated = true, viaSuggestion = true)
-        val s1 = LockPolicy.decide("TestNet", d3.state, listOf(ap5Weak, ap2), onFive, 22_000L, strictCfg)
-        val sReset = LockPolicy.decide("TestNet", s1.state, listOf(ap5Weak, ap2), onFive, 53_000L, strictCfg)
-        assertEquals(0, sReset.state.repinCount)
+    @Test fun fiveOnlyKeepsLiveMeshNodeDespiteStrongerAlternativeAndNoValidation() {
+        val first = ap(5180, "05")
+        val other = ap(5240, "06")
+        val live = Connection("TestNet", first.bssid, 5180, -85, validated = false)
+        for (mode in FallbackMode.entries) {
+            val cfg = PolicyConfig(TargetBand.FIVE_ONLY, mode)
+            val decision = LockPolicy.decide("TestNet", NetworkLockState(pinnedBssid = first.bssid),
+                listOf(other), live, 100_000L, cfg)
+            assertEquals(LockAction.None, decision.action)
+            assertEquals(first.bssid, decision.state.pinnedBssid)
+        }
     }
 
     @Test fun lockPolicySafeFallbackApi36GuardsWeakOrStaleScansAndBlackouts() {
@@ -188,7 +197,7 @@ class BandPolicyTest {
         val ap5Strong = ap(5765, "05", rssi = -66, ageMs = 2_000L)
         val ap2 = ap(2457, "02", rssi = -60, ageMs = 2_000L)
         val api36SafeCfg = PolicyConfig(
-            targetBand = TargetBand.FIVE_ONLY,
+            targetBand = TargetBand.FAST_FIRST,
             fallbackMode = FallbackMode.SAFE_FALLBACK,
             supportsFirmwareBssidBlock = true
         )
@@ -237,13 +246,13 @@ class BandPolicyTest {
         assertEquals(LockAction.None, dPaused.action)
         assertTrue(dPaused.state.authFailed)
 
-        // Once Android reconnects to the same SSID, authFailed auto-clears and Paksa ketat recovers immediately!
+        // Once Android reconnects to the same SSID, authFailed auto-clears without a disruptive retry.
         val roamed = Connection("TestNet", ap2.bssid, 2457, -58, validated = true, viaSuggestion = true)
         val dRecovered = LockPolicy.decide("TestNet", dPaused.state, listOf(ap5, ap2), roamed, 12_000L, strictCfg)
         assertFalse(dRecovered.state.authFailed)
         assertEquals(0, dRecovered.state.authFailureCount)
         assertTrue(dRecovered.state.hasConnectedOnce)
-        assertEquals(LockAction.ForceRepin(ap5.bssid, 1_800), dRecovered.action)
+        assertEquals(LockAction.None, dRecovered.action)
     }
 
     @Test fun lockPolicyFastFallbackIfForceRepinStaysDisconnected() {
@@ -307,12 +316,12 @@ class BandPolicyTest {
         val ap2 = ap(2457, "02", rssi = -60, ageMs = 2_000L)
         val connWeak = Connection("TestNet", ap5Weak.bssid, 5765, -88, validated = true, viaSuggestion = true)
 
-        // SAFE_FALLBACK releases after 30s grace.
+        // SAFE_FALLBACK releases only after a sustained disconnection.
         val safeCfg = PolicyConfig(targetBand = TargetBand.FIVE_ONLY, fallbackMode = FallbackMode.SAFE_FALLBACK)
         val initial = NetworkLockState(pinnedBssid = ap5Weak.bssid)
-        val d1 = LockPolicy.decide("TestNet", initial, listOf(ap5Weak, ap2), connWeak, 10_000L, safeCfg)
+        val d1 = LockPolicy.decide("TestNet", initial, listOf(ap5Weak, ap2), null, 10_000L, safeCfg)
         assertEquals(LockAction.None, d1.action)
-        val d2 = LockPolicy.decide("TestNet", d1.state, listOf(ap5Weak, ap2), connWeak, 41_000L, safeCfg)
+        val d2 = LockPolicy.decide("TestNet", d1.state, listOf(ap5Weak, ap2), null, 41_000L, safeCfg)
         assertEquals(LockAction.ReleaseFallback, d2.action)
         assertNull(d2.state.pinnedBssid)
 

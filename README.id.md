@@ -71,7 +71,7 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
 | --- | --- |
 | **Kunci band per jaringan** | Pilih **6 / 5 GHz** (prioritas 6 GHz lalu 5 GHz), **5 GHz saja**, **6 GHz saja**, atau **2,4 GHz saja** untuk setiap jaringan. |
 | **Mode Stabil (`Stabil (tanpa putus)`)** | Mengunci 5/6 GHz saat menyambung/bangun tanpa pernah memutus paksa Wi-Fi yang sedang aktif di Android 11–15—aman untuk game online, panggilan suara, dan livestream. |
-| **Mode Paksa ketat (`Paksa ketat`)** | Langsung memutus dan menarik balik dari 2,4 GHz ke band target (`0 ms` pemicu pertama, jeda ulang singkat `5 dtk`, *rescue scan* terpisah `3 dtk`) tanpa pernah diam di band yang salah. |
+| **Mode Paksa ketat (`Paksa ketat`)** | Untuk **5 GHz saja**, saran tetap di 5 GHz tanpa memutus koneksi aktif. Android bisa tetap di band lain sampai berpindah atau menyambung ulang. Target ketat lain dapat memicu sambung ulang. |
 | **Smart roaming mesh** | Otomatis berpindah antar-router/repeater di band target ketika titik akses lain **≥ +8 dB lebih kuat**, dengan histeresis anti bolak-balik. |
 | **Blokir BSSID firmware Android 16+** | Pada API 36+, memakai `WifiManager.disallowCurrentSuggestedNetwork` (`setBlockingBssidOnly(true)`) agar Android memblokir BSSID band yang salah langsung di `WifiBlocklistMonitor` / firmware Wi-Fi—tanpa izin tambahan. |
 | **Telemetri RF presisi** | Tampilan modern Terang & Gelap OLED ([DESIGN.md](DESIGN.md)) dengan indikator sinyal 4 batang, metrik tabular `MHz` / `dBm` / `Mbps`, BSSID aktif, sumber koneksi (*Saran MyBandLock* vs *Profil Android*), dan tombol cepat **Paksa kunci**. |
@@ -90,17 +90,17 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
   │ Mulai │                            │ TERKUNCI │
   └───────┘ ──┐                        │ pin BSSID│ ◀───┐  firmware pindah band:
               │ band target hilang     │          │     │  • Stabil: tetap online (tanpa putus)
-              ▼                        └──────────┘     │  • Paksa ketat: tarik balik langsung (5 dtk)
+              ▼                        └──────────┘     │  • Paksa ketat: jaga koneksi untuk 5 GHz saja
        ┌──────────────┐   lemah / putus     │  ▲        │  • API 36+: blokir BSSID di firmware
        │FALLBACK AMAN │ ◀───────────────────┘  │        │
        │ (band lain*) │ ───────────────────────┴────────┘  sinyal target kuat kembali
-       └──────────────┘        * Khusus "Stabil (tanpa putus)". "Paksa ketat" tidak diam di 2,4 GHz.
+       └──────────────┘        * Khusus "Stabil (tanpa putus)". Android menentukan band aktual.
 ```
 
 ### Struktur kode yang mudah diaudit
 
 - [`WifiBandController.kt`](app/src/main/java/app/mybandlock/WifiBandController.kt) — Seluruh pemindaian Wi-Fi, `NetworkCallback`, deteksi roaming Layer-2, saran BSSID, `forceRepin`, dan blokir BSSID API 36+.
-- [`LockPolicy.kt`](app/src/main/java/app/mybandlock/LockPolicy.kt) — Mesin keputusan murni untuk pemilihan band, smart roaming, pemulihan 0 ms, dan fallback aman (teruji penuh oleh unit test).
+- [`LockPolicy.kt`](app/src/main/java/app/mybandlock/LockPolicy.kt) — Mesin keputusan murni untuk pemilihan band, smart roaming, kestabilan 5 GHz, dan fallback aman (teruji penuh oleh unit test).
 - [`LockEngine.kt`](app/src/main/java/app/mybandlock/LockEngine.kt) & [`LockService.kt`](app/src/main/java/app/mybandlock/LockService.kt) — Pemantau latar belakang ringan dan pemulihan otomatis.
 - [`WatchdogJobService.kt`](app/src/main/java/app/mybandlock/WatchdogJobService.kt) — Penjaga 15 menit berbasis `JobScheduler` bawaan Android.
 - [`CredentialCipher.kt`](app/src/main/java/app/mybandlock/CredentialCipher.kt) & [`ProfileStore.kt`](app/src/main/java/app/mybandlock/ProfileStore.kt) — Enkripsi Android Keystore AES-256-GCM tanpa menyimpan SSID, BSSID, atau sandi dalam teks biasa.
@@ -162,7 +162,7 @@ Android memprioritaskan jaringan yang Anda simpan secara manual dibanding saran 
 <details>
 <summary><strong>Mengapa Android 11–15 masih bisa sesaat menyentuh 2,4 GHz sebelum ditarik kembali?</strong></summary>
 
-Pada Android 11–15, firmware chip Wi-Fi atau fitur *Band Steering* router dapat melakukan roaming Layer-2 mandiri dalam satu SSID yang sama, sedangkan API sistem untuk mematikan roaming per-SSID hanya dibuka untuk aplikasi sistem / Device Owner. Gunakan mode **Stabil (tanpa putus)** agar game/panggilan tidak pernah terputus (dengan tombol manual **Paksa kunci** bila diperlukan), atau **Kunci ketat** untuk pemulihan otomatis berpelindung anti putus-nyambung saat sinyal 5/6 GHz kuat (`≥ −70 dBm`). Pada **Android 16+**, MyBandLock memblokir BSSID 2,4 GHz langsung di blocklist firmware. Untuk jaminan fisik 100% tanpa pindah sedetik pun di Android 11–15, pisahkan nama SSID 5 GHz dan 2,4 GHz (dan pilih channel 5 GHz yang sepi di router).
+Pilih **5 GHz saja** dan **Paksa ketat**. MyBandLock mempertahankan saran 5 GHz tanpa sengaja memutus koneksi aktif. Tombol manual **Paksa kunci** bisa memutus Wi-Fi. Android dan router masih dapat memindahkan band. Jika tersedia, gunakan SSID khusus 5 GHz untuk pemisahan yang lebih kuat.
 </details>
 
 <details>

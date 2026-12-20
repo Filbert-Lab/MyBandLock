@@ -462,7 +462,8 @@ internal class WifiBandController(context: Context) {
         security: Security,
         password: String?,
         bssid: String?,
-        disconnectOld: Boolean = true
+        disconnectOld: Boolean = true,
+        preserveExisting: Boolean = false
     ): String? {
         if (!access().ready) return "Aktifkan Wi-Fi dan lokasi presisi terlebih dahulu."
         if (security == Security.WPA3 && !supportsWpa3Sae()) {
@@ -470,7 +471,10 @@ internal class WifiBandController(context: Context) {
         }
         val target = buildSuggestion(ssid, security, password, bssid)
         val existing = registeredForSsid(ssid)
-        val stale = existing.filter { it != target }
+        // During firmware roaming the old suggestion may still own the live connection.
+        // Even LINGER can tear it down later. Keep it until a disconnected reconciliation.
+        if (preserveExisting && target in existing) return null
+        val stale = if (preserveExisting) emptyList() else existing.filter { it != target }
         val status = wifi.addNetworkSuggestions(listOf(target))
         val effectiveStatus = if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE) {
             WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
@@ -481,7 +485,7 @@ internal class WifiBandController(context: Context) {
             return statusMessage(effectiveStatus)
         }
         if (stale.isNotEmpty()) {
-            removeList(stale, disconnect = disconnectOld)
+            return statusMessage(removeList(stale, disconnect = disconnectOld))
         }
         return null
     }
@@ -547,9 +551,6 @@ internal class WifiBandController(context: Context) {
             return "Perangkat ini tidak mendukung WPA3. Pilih WPA2 jika router mendukungnya."
         }
         val existing = registeredForSsid(profile.ssid)
-        if (existing.isNotEmpty()) {
-            removeList(existing, disconnect = true)
-        }
         val targets = if (profile.allowedBssids.isNotEmpty()) {
             profile.allowedBssids.map { mac ->
                 buildSuggestion(profile.ssid, profile.security, password, mac)
@@ -558,6 +559,10 @@ internal class WifiBandController(context: Context) {
             listOf(buildSuggestion(profile.ssid, profile.security, password, null))
         }
         val status = wifi.addNetworkSuggestions(targets)
+        val stale = existing.filter { it !in targets }
+        if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS && stale.isNotEmpty()) {
+            return statusMessage(removeList(stale, disconnect = false))
+        }
         return statusMessage(
             if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE) {
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
