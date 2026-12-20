@@ -1,10 +1,105 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#111113" android:pathData="M11,0H37Q48,0 48,11V37Q48,48 37,48H11Q0,48 0,37V11Q0,0 11,0Z" />
-    <path android:strokeColor="#0071E3" android:strokeWidth="3.0" android:strokeLineCap="round"
-        android:pathData="M9.5,16.5 Q24,4 38.5,16.5" />
-    <path android:strokeColor="#F5F5F7" android:strokeWidth="3.0" android:strokeLineCap="round"
-        android:pathData="M14.5,21.5 Q24,13 33.5,21.5 M19.5,29 V26.8 A4.5,4.5 0,0 1,28.5,26.8 V29" />
-    <path android:fillColor="#F5F5F7" android:pathData="M17.5,28.5H30.5Q32.5,28.5 32.5,30.5V36.5Q32.5,38.5 30.5,38.5H17.5Q15.5,38.5 15.5,36.5V30.5Q15.5,28.5 17.5,28.5Z" />
-    <path android:fillColor="#00D959" android:pathData="M24,31.4 A2.1,2.1 0,1 1,23.99,31.4 Z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Squircle dark sapphire-obsidian tile for in-app header mark -->
+    <path android:pathData="M11.5,0H36.5Q48,0 48,11.5V36.5Q48,48 36.5,48H11.5Q0,48 0,36.5V11.5Q0,0 11.5,0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="2"
+                android:endX="44"
+                android:endY="46">
+                <item android:offset="0.0" android:color="#13213D" />
+                <item android:offset="0.52" android:color="#0A0F1A" />
+                <item android:offset="1.0" android:color="#05070B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Upper Apple Blue RF aura -->
+    <path android:pathData="M11.5,0H36.5Q48,0 48,11.5V36.5Q48,48 36.5,48H11.5Q0,48 0,36.5V11.5Q0,0 11.5,0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="14"
+                android:gradientRadius="26">
+                <item android:offset="0.0" android:color="#540071E3" />
+                <item android:offset="1.0" android:color="#000071E3" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Outer high-band RF arc -->
+    <path
+        android:pathData="M11.2,14.2 A18.4,18.4 0 0,1 36.8,14.2"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="11"
+                android:startY="11"
+                android:endX="37"
+                android:endY="15">
+                <item android:offset="0.0" android:color="#4CC9FF" />
+                <item android:offset="0.52" android:color="#0A84FF" />
+                <item android:offset="1.0" android:color="#005AD6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner RF arc -->
+    <path
+        android:pathData="M15.8,18.6 A12.2,12.2 0 0,1 32.2,18.6"
+        android:strokeWidth="3.1"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="16"
+                android:startY="16"
+                android:endX="32"
+                android:endY="19">
+                <item android:offset="0.0" android:color="#FFFFFF" />
+                <item android:offset="1.0" android:color="#BEE3FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Metallic padlock shackle -->
+    <path
+        android:pathData="M18.5,28.5 V26.6 A5.5,5.5 0 0,1 29.5,26.6 V28.5"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:strokeColor="#DCE6F4" />
+
+    <!-- Frosted pearl-titanium lock body -->
+    <path android:pathData="M17.0,27.0 H31.0 Q35.6,27.0 35.6,31.6 V37.6 Q35.6,42.2 31.0,42.2 H17.0 Q12.4,42.2 12.4,37.6 V31.6 Q12.4,27.0 17.0,27.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="27.0"
+                android:endX="24"
+                android:endY="42.2">
+                <item android:offset="0.0" android:color="#FFFFFF" />
+                <item android:offset="0.6" android:color="#EAF0F7" />
+                <item android:offset="1.0" android:color="#CDD8E6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Precision dark bezel + Battery Green RF core -->
+    <path
+        android:fillColor="#0E1523"
+        android:pathData="M24,31.2 A3.4,3.4 0 1,1 23.99,31.2 Z" />
+    <path
+        android:fillColor="#00E05E"
+        android:pathData="M24,32.4 A2.2,2.2 0 1,1 23.99,32.4 Z" />
 </vector>

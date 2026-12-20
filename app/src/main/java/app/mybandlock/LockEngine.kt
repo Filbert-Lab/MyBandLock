@@ -2,6 +2,7 @@ package app.mybandlock
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.service.quicksettings.TileService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -298,7 +299,8 @@ internal object LockEngine {
                 val policyConfig = PolicyConfig(
                     targetBand = profile.targetBand,
                     fallbackMode = profile.fallbackMode,
-                    allowedBssids = profile.allowedBssids
+                    allowedBssids = profile.allowedBssids,
+                    supportsFirmwareBssidBlock = Build.VERSION.SDK_INT >= 36
                 )
                 val decision = LockPolicy.decide(profile.ssid, prev, mine, conn, now, policyConfig)
                 val hasSuggestion = wifi.registeredForSsid(profile.ssid).isNotEmpty()
@@ -366,7 +368,7 @@ internal object LockEngine {
                         0L
                     }
                     val waitMs = maxOf(confirmRem, cooldownRem) + 200L
-                    quickDelayMs = minDelay(quickDelayMs, waitMs.coerceAtLeast(300L))
+                    quickDelayMs = minDelay(quickDelayMs, waitMs.coerceAtLeast(1_000L))
                 }
                 val repinSince = decision.state.repinPendingSince
                 if (repinSince != null && conn == null) {
@@ -426,9 +428,9 @@ internal object LockEngine {
             state.authFailed -> "Sandi Wi-Fi ditolak · ketuk untuk perbaiki"
             state.savedCopyBlocking -> "Tertahan profil Wi-Fi tersimpan Android"
             state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${focused.targetBand.shortLabel}…"
-            state.waitingCooldown -> "Menarik kembali ke ${focused.targetBand.shortLabel}…"
-            state.wrongBandSince != null -> "Menarik kembali ke ${focused.targetBand.shortLabel}…"
-            state.borderlineSignal -> "Menjaga kestabilan · sinyal ${focused.targetBand.shortLabel} tipis"
+            state.waitingCooldown -> "Menjaga koneksi stabil · jeda anti putus-nyambung"
+            state.wrongBandSince != null -> "Memantau kestabilan ${focused.targetBand.shortLabel}…"
+            state.borderlineSignal -> "Menjaga koneksi tanpa putus"
             state.pinnedBssid != null && conn != null && conn.ssid == focused.ssid &&
                 conn.bssid.equals(state.pinnedBssid, ignoreCase = true) ->
                 "Terkunci · ${band(conn.frequency).label}"

@@ -16,12 +16,12 @@ internal enum class TargetBand(val label: String, val shortLabel: String) {
 
 internal enum class FallbackMode(val label: String, val description: String) {
     SAFE_FALLBACK(
-        "Fallback aman",
-        "Pindah sementara ke band lain jika sinyal target hilang, lalu kunci ulang otomatis."
+        "Stabil (tanpa putus)",
+        "Mengunci 5/6 GHz saat menyambung tanpa pernah memutus Wi-Fi yang aktif di tengah game atau panggilan."
     ),
     STRICT(
         "Kunci ketat",
-        "Tanpa jeda konfirmasi: langsung menarik koneksi kembali ke band target bila perangkat berpindah."
+        "Menarik kembali ke band target jika tertahan di 2,4 GHz ≥ 20 dtk saat sinyal target kuat, dengan jeda anti putus-nyambung."
     )
 }
 
@@ -65,12 +65,12 @@ internal data class PolicyConfig(
     val allowedBssids: Set<String> = emptySet(),
     /** Minimum RSSI to stay on an already-connected target AP (aligns with Android exit threshold). */
     val keepMinRssi: Int = -82,
-    /** Minimum RSSI required before ForceRepin or re-locking from fallback (margin above Android's -77 dBm 5 GHz entry gate). */
-    val entryMinRssi: Int = -75,
-    /** Entry RSSI floor in STRICT mode (matches Android's own -77 dBm 5/6 GHz entry gate). */
-    val strictEntryMinRssi: Int = -77,
-    /** Maximum scan age (ms) considered fresh. When Android throttles background scans, cached scans remain usable after confirm delay. */
-    val freshScanMaxAgeMs: Long = 25_000L,
+    /** Minimum RSSI required for re-locking from fallback or roaming (margin above Android's -77 dBm 5 GHz gate). */
+    val entryMinRssi: Int = -74,
+    /** Strong fresh RSSI required in STRICT mode before bouncing an active connection (prevents 15–30 s blackouts). */
+    val strictEntryMinRssi: Int = -70,
+    /** Maximum scan age (ms) considered fresh before bouncing an active connection. */
+    val freshScanMaxAgeMs: Long = 15_000L,
     /** Maximum scan age (ms) considered valid for smart roaming while connected. */
     val roamScanMaxAgeMs: Long = 45_000L,
     /** Roam to another target-band AP only if it is this much stronger. */
@@ -79,21 +79,25 @@ internal data class PolicyConfig(
     val graceMs: Long = 30_000L,
     /** Faster fallback grace if a ForceRepin hasn't reconnected, preventing long offline blackouts. */
     val repinReconnectGraceMs: Long = 14_000L,
+    /** Reconnect duration (ms) after ForceRepin considered a blackout -> escalates anti-thrash backoff. */
+    val blackoutThresholdMs: Long = 8_000L,
     /** Minimum time spent in fallback before re-locking. */
     val relockCooldownMs: Long = 60_000L,
-    /** Brief confirmation delay on wrong band before ForceRepin (0 ms = instant in STRICT mode). */
-    val wrongBandConfirmMs: Long = 3_000L,
-    val strictWrongBandConfirmMs: Long = 0L,
-    /** Continuous stability duration on target band before resetting anti-flap backoff. */
-    val stableResetMs: Long = 180_000L,
-    val strictStableResetMs: Long = 45_000L,
+    /** How long the phone must stay stuck on the wrong band in STRICT mode before bouncing (lets brief firmware dips self-recover without disconnecting). */
+    val wrongBandConfirmMs: Long = 20_000L,
+    val strictWrongBandConfirmMs: Long = 20_000L,
+    /** Continuous stability duration on target band before resetting anti-thrash backoff. */
+    val stableResetMs: Long = 300_000L,
+    val strictStableResetMs: Long = 300_000L,
     /** Duration (seconds) to block a wrong-band BSSID in Android 16+ WifiBlocklistMonitor / firmware. */
     val safeBlockWrongBssidSeconds: Int = 180,
-    val strictBlockWrongBssidSeconds: Int = 1_800
+    val strictBlockWrongBssidSeconds: Int = 1_800,
+    /** True on Android 16+ (API 36+) where BSSID-only firmware blocklisting avoids hard suggestion teardown. */
+    val supportsFirmwareBssidBlock: Boolean = false
 ) {
     fun effectiveEntryRssi(strict: Boolean = false): Int {
         val base = if (strict) strictEntryMinRssi else entryMinRssi
-        return if (targetBand == TargetBand.TWO_FOUR_ONLY) (base - 3).coerceAtMost(-78) else base
+        return if (targetBand == TargetBand.TWO_FOUR_ONLY) (base - 3).coerceAtMost(-75) else base
     }
 
     fun effectiveConfirmMs(): Long =
@@ -112,16 +116,16 @@ internal object LockPolicy {
         if (mode == FallbackMode.STRICT) {
             when {
                 repinCount <= 0 -> 0L
-                repinCount == 1 -> 2_500L
-                repinCount == 2 -> 5_000L
-                else -> 8_000L
+                repinCount == 1 -> 120_000L
+                repinCount == 2 -> 300_000L
+                else -> 600_000L
             }
         } else {
             when {
                 repinCount <= 0 -> 0L
-                repinCount == 1 -> 20_000L
-                repinCount == 2 -> 45_000L
-                else -> 90_000L
+                repinCount == 1 -> 180_000L
+                repinCount == 2 -> 300_000L
+                else -> 600_000L
             }
         }
 
@@ -328,6 +332,12 @@ internal object LockPolicy {
             }
 
             val healthy = currentRssi >= config.keepMinRssi && conn.validated
+            // If the previous ForceRepin caused a long offline blackout (>= 8 s), escalate anti-thrash
+            // backoff so we do not repeatedly disconnect Wi-Fi in an edge-of-coverage spot.
+            val sufferedBlackout = state.repinPendingSince != null &&
+                (now - state.repinPendingSince) >= config.blackoutThresholdMs
+            val effectiveRepinCount = if (sufferedBlackout) maxOf(state.repinCount, 2) else state.repinCount
+
             if (healthy || config.fallbackMode == FallbackMode.STRICT) {
                 val stableSince = state.stableOnPinSince ?: now
                 val resetBackoff = (now - stableSince) >= config.effectiveStableResetMs()
@@ -341,7 +351,7 @@ internal object LockPolicy {
                     waitingCooldown = false,
                     borderlineSignal = false,
                     stableOnPinSince = stableSince,
-                    repinCount = if (resetBackoff) 0 else state.repinCount
+                    repinCount = if (resetBackoff) 0 else effectiveRepinCount
                 )
                 return if (!onPin) {
                     LockDecision(LockAction.Pin(currentBssid), cleanState)
@@ -447,86 +457,63 @@ internal object LockPolicy {
             }
 
             // Connected via our suggestion (or unknown ephemeral flag): firmware roamed off target band!
-            val freshAps = aps.filter { it.ageMs <= config.freshScanMaxAgeMs }
-            val since = state.wrongBandSince ?: now
-            val confirmMs = config.effectiveConfirmMs()
-            val confirmed = (now - since) >= confirmMs
-            val cooldown = repinCooldownMs(state.repinCount, config.fallbackMode)
-            val cooldownElapsed = state.lastRepinAt == null || (now - state.lastRepinAt) >= cooldown
-
-            // STRICT mode: zero-delay recovery! Never wait for a fresh scan or stay parked on 2.4 GHz
-            // due to borderline RSSI — pull the connection back to the target band immediately.
-            if (config.fallbackMode == FallbackMode.STRICT) {
-                val strictTarget = bestTargetAp(freshAps, config.keepMinRssi, config.targetBand, normalizedAllowed)?.bssid
-                    ?: bestTargetAp(aps, config.keepMinRssi, config.targetBand, normalizedAllowed)?.bssid
-                    ?: anyTargetAp(aps, config.targetBand, normalizedAllowed)?.bssid
-                    ?: normalizedAllowed.firstOrNull()
-                    ?: pinned
-                if (confirmed && cooldownElapsed) {
-                    return LockDecision(
-                        LockAction.ForceRepin(strictTarget, config.effectiveBlockSeconds()),
-                        state.copy(
-                            pinnedBssid = strictTarget,
-                            wrongBandSince = null,
-                            repinPendingSince = now,
-                            troubleSince = null,
-                            savedCopyBlocking = false,
-                            needsFreshScan = false,
-                            waitingCooldown = false,
-                            borderlineSignal = false,
-                            stableOnPinSince = null,
-                            lastRepinAt = now,
-                            repinCount = (state.repinCount + 1).coerceAtMost(5),
-                            totalRepins = state.totalRepins + 1
-                        )
-                    )
-                }
+            // On Android 11–15, ForceRepin MUST tear down the active Wi-Fi connection.
+            // In SAFE_FALLBACK ("Stabil"), NEVER hard-disconnect a working Wi-Fi connection on Android 11–15
+            // (matches reference BandLock behavior: zero mid-game/mid-call drops; firmware often roams back on its own).
+            if (config.fallbackMode == FallbackMode.SAFE_FALLBACK && !config.supportsFirmwareBssidBlock) {
                 return LockDecision(
                     LockAction.None,
                     state.copy(
-                        wrongBandSince = since,
+                        wrongBandSince = null,
                         repinPendingSince = null,
                         troubleSince = null,
                         savedCopyBlocking = false,
                         needsFreshScan = false,
-                        waitingCooldown = confirmed && !cooldownElapsed,
-                        borderlineSignal = false,
+                        waitingCooldown = false,
+                        borderlineSignal = true,
                         stableOnPinSince = null
                     )
                 )
             }
 
-            // SAFE_FALLBACK mode: prefer fresh scan (<= 25s), avoid blackouts on borderline signal,
-            // and never deadlock if Android throttles background scans.
-            val freshEntryBest = bestTargetAp(freshAps, entryRssi, config.targetBand, normalizedAllowed)
-            val cachedEntryBest = bestTargetAp(aps, entryRssi, config.targetBand, normalizedAllowed)
+            // STRICT mode (or Android 16+ hardware BSSID blocklisting):
+            // Wait 20 s so brief firmware dips that self-recover cause ZERO disconnects,
+            // require a fresh scan (<= 15 s) proving clearly strong target signal (>= -70 dBm),
+            // and strictly enforce anti-thrash backoff (120 s -> 300 s -> 600 s) with NO early bypass.
+            val freshAps = aps.filter { it.ageMs <= config.freshScanMaxAgeMs }
+            val repinRssiGate = config.effectiveEntryRssi(strict = true)
+            val freshStrongBest = bestTargetAp(freshAps, repinRssiGate, config.targetBand, normalizedAllowed)
 
-            val recoveryBssid: String? = when {
-                freshEntryBest != null -> freshEntryBest.bssid
-                freshAps.isEmpty() && confirmed -> cachedEntryBest?.bssid
-                else -> null
+            val since = state.wrongBandSince ?: now
+            val confirmMs = config.effectiveConfirmMs()
+            val confirmed = (now - since) >= confirmMs
+            val cooldown = repinCooldownMs(state.repinCount, config.fallbackMode)
+            val sinceLastRepin = state.lastRepinAt?.let { now - it } ?: Long.MAX_VALUE
+            val cooldownElapsed = sinceLastRepin >= cooldown
+
+            // Only bounce when stuck >= 20 s AND cooldown elapsed AND a FRESH scan proves strong target signal.
+            if (confirmed && cooldownElapsed && freshStrongBest != null) {
+                return LockDecision(
+                    LockAction.ForceRepin(freshStrongBest.bssid, config.effectiveBlockSeconds()),
+                    state.copy(
+                        pinnedBssid = freshStrongBest.bssid,
+                        wrongBandSince = null,
+                        repinPendingSince = now,
+                        troubleSince = null,
+                        savedCopyBlocking = false,
+                        needsFreshScan = false,
+                        waitingCooldown = false,
+                        borderlineSignal = false,
+                        stableOnPinSince = null,
+                        lastRepinAt = now,
+                        repinCount = (state.repinCount + 1).coerceAtMost(5),
+                        totalRepins = state.totalRepins + 1
+                    )
+                )
             }
 
-            if (recoveryBssid != null) {
-                if (confirmed && cooldownElapsed) {
-                    return LockDecision(
-                        LockAction.ForceRepin(recoveryBssid, config.effectiveBlockSeconds()),
-                        state.copy(
-                            pinnedBssid = recoveryBssid,
-                            wrongBandSince = null,
-                            repinPendingSince = now,
-                            troubleSince = null,
-                            savedCopyBlocking = false,
-                            needsFreshScan = false,
-                            waitingCooldown = false,
-                            borderlineSignal = false,
-                            stableOnPinSince = null,
-                            lastRepinAt = now,
-                            repinCount = (state.repinCount + 1).coerceAtMost(5),
-                            totalRepins = state.totalRepins + 1
-                        )
-                    )
-                }
+            // While waiting for 20 s confirmation or cooldown -> keep Wi-Fi smoothly connected!
+            if (!confirmed || !cooldownElapsed) {
                 return LockDecision(
                     LockAction.None,
                     state.copy(
@@ -534,7 +521,8 @@ internal object LockPolicy {
                         repinPendingSince = null,
                         troubleSince = null,
                         savedCopyBlocking = false,
-                        needsFreshScan = freshAps.isEmpty(),
+                        // Request one fresh scan right near the end of the confirm window if cooldown is clear.
+                        needsFreshScan = cooldownElapsed && (now - since) >= (confirmMs - 4_000L).coerceAtLeast(0L) && freshAps.isEmpty(),
                         waitingCooldown = confirmed && !cooldownElapsed,
                         borderlineSignal = false,
                         stableOnPinSince = null
@@ -542,8 +530,8 @@ internal object LockPolicy {
                 )
             }
 
-            // Before confirm delay expires and no fresh scan yet -> request ONE fresh scan while confirming.
-            if (freshAps.isEmpty() && !confirmed) {
+            // Confirm & cooldown elapsed, but no fresh scan yet -> request ONE fresh scan without disconnecting.
+            if (freshAps.isEmpty()) {
                 return LockDecision(
                     LockAction.None,
                     state.copy(
@@ -553,62 +541,26 @@ internal object LockPolicy {
                         savedCopyBlocking = false,
                         needsFreshScan = true,
                         waitingCooldown = false,
-                        borderlineSignal = false,
+                        borderlineSignal = true,
                         stableOnPinSince = null
                     )
                 )
             }
 
-            // Fresh scan (or expired confirm in SAFE_FALLBACK) shows target band below entry RSSI.
-            val borderlineSource = if (freshAps.isNotEmpty()) freshAps else aps
-            val borderlineAp = bestTargetAp(
-                borderlineSource,
-                config.keepMinRssi,
-                config.targetBand,
-                normalizedAllowed
+            // Fresh scan proved target band is < -70 dBm (marginal/noisy) -> DO NOT disconnect into a blackout!
+            return LockDecision(
+                LockAction.None,
+                state.copy(
+                    wrongBandSince = null,
+                    repinPendingSince = null,
+                    troubleSince = null,
+                    savedCopyBlocking = false,
+                    needsFreshScan = false,
+                    waitingCooldown = false,
+                    borderlineSignal = true,
+                    stableOnPinSince = null
+                )
             )
-            if (borderlineAp != null) {
-                return LockDecision(
-                    LockAction.None,
-                    state.copy(
-                        wrongBandSince = null,
-                        repinPendingSince = null,
-                        troubleSince = null,
-                        savedCopyBlocking = false,
-                        needsFreshScan = false,
-                        waitingCooldown = false,
-                        borderlineSignal = true,
-                        stableOnPinSince = null
-                    )
-                )
-            }
-
-            // Target band is genuinely missing or < keepMinRssi -> release to fallback after grace.
-            val trouble = state.troubleSince ?: now
-            return if (now - trouble >= config.graceMs) {
-                LockDecision(
-                    LockAction.ReleaseFallback,
-                    NetworkLockState(
-                        fallbackSince = now,
-                        totalRepins = state.totalRepins,
-                        hasConnectedOnce = state.hasConnectedOnce
-                    )
-                )
-            } else {
-                LockDecision(
-                    LockAction.None,
-                    state.copy(
-                        troubleSince = trouble,
-                        wrongBandSince = null,
-                        repinPendingSince = null,
-                        savedCopyBlocking = false,
-                        needsFreshScan = false,
-                        waitingCooldown = false,
-                        borderlineSignal = true,
-                        stableOnPinSince = null
-                    )
-                )
-            }
         }
 
         // Sub-case B4: Disconnected from Wi-Fi (`conn == null`).
@@ -703,9 +655,9 @@ internal fun networkStatusLabel(
         "Terkunci · ${band(conn.frequency).label}"
     state.savedCopyBlocking -> "Tertahan profil Wi-Fi tersimpan Android"
     state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${profile.targetBand.shortLabel}…"
-    state.waitingCooldown -> "Menarik kembali ke ${profile.targetBand.shortLabel}…"
-    state.wrongBandSince != null -> "Terdeteksi di luar ${profile.targetBand.shortLabel} · menarik kembali…"
-    state.borderlineSignal -> "Sinyal ${profile.targetBand.shortLabel} tipis · menunggu stabil"
+    state.waitingCooldown -> "Menjaga koneksi stabil · jeda anti putus-nyambung"
+    state.wrongBandSince != null -> "Firmware pindah sementara · memantau ${profile.targetBand.shortLabel}…"
+    state.borderlineSignal -> "Menjaga koneksi tanpa putus · ketuk Paksa kunci bila perlu"
     state.pinnedBssid != null -> "Menunggu ${profile.targetBand.shortLabel}"
     state.fallbackSince != null -> "Fallback · Wi-Fi normal (menunggu ${profile.targetBand.shortLabel})"
     else -> "Memulai kunci…"

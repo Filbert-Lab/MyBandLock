@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group android:translateY="1.8">
+    <!-- Material You monochrome themed icon silhouette -->
+    <path
+        android:pathData="M35.94,36.80 A26,26 0 0,1 72.06,36.80"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#000000" />
+    <path
+        android:pathData="M42.49,42.72 A17.2,17.2 0 0,1 65.51,42.72"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:strokeColor="#000000" />
+    <path
+        android:pathData="M46.2,57.5 V54.5 A7.8,7.8 0 0,1 61.8,54.5 V57.5"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#000000" />
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M44,55.5 H64 Q70.5,55.5 70.5,62 V71.5 Q70.5,78 64,78 H44 Q37.5,78 37.5,71.5 V62 Q37.5,55.5 44,55.5 Z M54,63.2 A3.6,3.6 0 1,0 54.01,63.2 Z" />
+    </group>
+</vector>

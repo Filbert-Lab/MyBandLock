@@ -1,0 +1,129 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group android:translateY="1.8">
+    <!-- Soft ambient halo behind outer 6/5 GHz wave -->
+    <path
+        android:pathData="M35.94,36.80 A26,26 0 0,1 72.06,36.80"
+        android:strokeWidth="8.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#2E38BDF8" />
+
+    <!-- Outer high-band RF arc (Cyan to Apple Blue) -->
+    <path
+        android:pathData="M35.94,36.80 A26,26 0 0,1 72.06,36.80"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="34"
+                android:startY="32"
+                android:endX="74"
+                android:endY="38">
+                <item android:offset="0.0" android:color="#4CC9FF" />
+                <item android:offset="0.5" android:color="#0A84FF" />
+                <item android:offset="1.0" android:color="#005AD6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner focused RF arc (Ice White to Sky) -->
+    <path
+        android:pathData="M42.49,42.72 A17.2,17.2 0 0,1 65.51,42.72"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="42"
+                android:startY="39"
+                android:endX="66"
+                android:endY="43">
+                <item android:offset="0.0" android:color="#FFFFFF" />
+                <item android:offset="1.0" android:color="#BEE3FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Precision metallic padlock shackle -->
+    <path
+        android:pathData="M46.2,57.5 V54.5 A7.8,7.8 0 0,1 61.8,54.5 V57.5"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="46"
+                android:endX="54"
+                android:endY="58">
+                <item android:offset="0.0" android:color="#F4F8FD" />
+                <item android:offset="1.0" android:color="#A8B8CE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle grounding shadow under lock body -->
+    <path
+        android:fillColor="#44000000"
+        android:pathData="M44,57.3 H64 Q71.2,57.3 71.2,64 V73 Q71.2,79.8 64,79.8 H44 Q36.8,79.8 36.8,73 V64 Q36.8,57.3 44,57.3 Z" />
+
+    <!-- Sculpted frosted pearl-titanium lock body -->
+    <path android:pathData="M44,55.5 H64 Q70.5,55.5 70.5,62 V71.5 Q70.5,78 64,78 H44 Q37.5,78 37.5,71.5 V62 Q37.5,55.5 44,55.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="55.5"
+                android:endX="54"
+                android:endY="78">
+                <item android:offset="0.0" android:color="#FFFFFF" />
+                <item android:offset="0.58" android:color="#EAF0F7" />
+                <item android:offset="1.0" android:color="#CDD8E6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Delicate top specular rim highlight -->
+    <path
+        android:pathData="M44.5,56.0 H63.5 Q69.8,56.0 69.8,62"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round"
+        android:strokeColor="#CCFFFFFF" />
+
+    <!-- Soft Battery Green RF lock glow -->
+    <path
+        android:fillColor="#3300D959"
+        android:pathData="M54,60.0 A6.8,6.8 0 1,1 53.99,60.0 Z" />
+
+    <!-- Deep obsidian precision bezel -->
+    <path
+        android:fillColor="#0E1523"
+        android:pathData="M54,62.0 A4.8,4.8 0 1,1 53.99,62.0 Z" />
+
+    <!-- Live Battery Green RF core beacon -->
+    <path android:pathData="M54,63.7 A3.1,3.1 0 1,1 53.99,63.7 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="52"
+                android:startY="63.7"
+                android:endX="56"
+                android:endY="69.9">
+                <item android:offset="0.0" android:color="#42FF96" />
+                <item android:offset="1.0" android:color="#00C450" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp specular glint inside green core -->
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M53.0,65.1 A0.85,0.85 0 1,1 52.99,65.1 Z" />
+    </group>
+</vector>

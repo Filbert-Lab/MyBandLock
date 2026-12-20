@@ -5,6 +5,10 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.ui.platform.ComposeView
@@ -12,6 +16,10 @@ import java.io.File
 
 /** Render a new, test-only Compose tree with fictional input. Never read the device screen. */
 internal fun Instrumentation.renderExample(example: String) {
+    if (example == "icon_preview") {
+        renderIconPreview()
+        return
+    }
     val point = AccessPoint("Studio", "02:00:00:00:05:01", 5180, -48, setOf(Security.WPA3, Security.WPA2))
     val six = point.copy(bssid = "02:00:00:00:06:02", frequency = 6115, rssi = -55, modes = setOf(Security.WPA3))
     val low = point.copy(bssid = "02:00:00:00:02:03", frequency = 2437, rssi = -61, modes = setOf(Security.WPA2))
@@ -101,4 +109,64 @@ internal fun Instrumentation.renderExample(example: String) {
     }
     bitmap.recycle()
     finish(Activity.RESULT_OK, Bundle().apply { putString("example", example) })
+}
+
+private fun Instrumentation.renderIconPreview() {
+    val bmp = Bitmap.createBitmap(1024, 620, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    // Split canvas: light top half, OLED dark bottom half
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    bgPaint.color = Color.parseColor("#F5F5F7")
+    c.drawRect(0f, 0f, 1024f, 310f, bgPaint)
+    bgPaint.color = Color.parseColor("#0A0A0D")
+    c.drawRect(0f, 310f, 1024f, 620f, bgPaint)
+
+    val adaptive = targetContext.resources.getDrawable(R.mipmap.ic_launcher, targetContext.theme)
+    val inApp = targetContext.resources.getDrawable(R.drawable.ic_launcher, targetContext.theme)
+    val mono = targetContext.resources.getDrawable(R.drawable.ic_launcher_monochrome, targetContext.theme)
+
+    fun drawMasked(cx: Float, cy: Float, size: Float, shape: String, drawable: android.graphics.drawable.Drawable) {
+        val half = size / 2f
+        val rect = RectF(cx - half, cy - half, cx + half, cy + half)
+        c.save()
+        val path = Path()
+        when (shape) {
+            "circle" -> path.addOval(rect, Path.Direction.CW)
+            "squircle" -> path.addRoundRect(rect, size * 0.28f, size * 0.28f, Path.Direction.CW)
+            else -> path.addRoundRect(rect, size * 0.18f, size * 0.18f, Path.Direction.CW)
+        }
+        c.clipPath(path)
+        // AdaptiveIconDrawable already maps the 72dp safe region to its bounds; only raw monochrome needs 1.5x scaling.
+        val full = if (drawable === mono) size * 1.5f else size
+        val fh = full / 2f
+        drawable.setBounds((cx - fh).toInt(), (cy - fh).toInt(), (cx + fh).toInt(), (cy + fh).toInt())
+        drawable.draw(c)
+        c.restore()
+    }
+
+    // Row 1 (Light): Circle, Squircle, Rounded Square, In-App 48dp mark
+    drawMasked(160f, 155f, 190f, "circle", adaptive)
+    drawMasked(400f, 155f, 190f, "squircle", adaptive)
+    drawMasked(640f, 155f, 190f, "roundrect", adaptive)
+    drawMasked(880f, 155f, 190f, "squircle", inApp)
+
+    // Row 2 (Dark): Circle, Squircle, Material You Tinted Monochrome (Light tint & Dark tint)
+    drawMasked(160f, 465f, 190f, "circle", adaptive)
+    drawMasked(400f, 465f, 190f, "squircle", adaptive)
+    // Material You themed icon preview
+    val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1D2E46") }
+    c.drawCircle(640f, 465f, 95f, circlePaint)
+    mono.mutate().setTint(Color.parseColor("#B6D8FF"))
+    drawMasked(640f, 465f, 190f, "circle", mono)
+
+    val circlePaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DCEBFF") }
+    c.drawCircle(880f, 465f, 95f, circlePaint2)
+    mono.mutate().setTint(Color.parseColor("#004A99"))
+    drawMasked(880f, 465f, 190f, "circle", mono)
+
+    File(targetContext.cacheDir, "icon_preview.png").outputStream().use {
+        check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it))
+    }
+    bmp.recycle()
+    finish(Activity.RESULT_OK, Bundle().apply { putString("example", "icon_preview") })
 }

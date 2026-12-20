@@ -2,6 +2,17 @@
 
 All notable changes to **MyBandLock** are documented here.
 
+## [1.1.1](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.1) · 2026-12-20
+
+Stability, visual polish, and screen-sharing improvements—still **100% offline, zero `INTERNET` permission, zero ads/telemetry, and zero root**.
+
+- **Zero-disconnect `Stabil (tanpa putus)` mode:** Never force-disconnects an active Wi-Fi connection on Android 11–15 during games, calls, or streams, letting transient firmware roams self-recover cleanly while keeping 5/6 GHz pinned on every connect/wake (Android 16+ continues to use hardware BSSID-only blocklisting).
+- **Anti-thrash `Kunci ketat` mode:** Removes the 20-second backoff bypass and requires continuous 20-second wrong-band confirmation plus a fresh strong scan (`≥ -70 dBm`) with strict 2 / 5 / 10-minute backoff and blackout escalation (`≥ 8 s`), eliminating repeated connect-disconnect loops.
+- **Redesigned Adaptive App Icon + Material You:** Full `<adaptive-icon>` (`mipmap-anydpi-v26`) with obsidian-sapphire gradient, cyan-to-Apple-Blue RF arcs, sculpted pearl-titanium padlock, Battery Green RF core, and an Android 13+ monochrome layer (`ic_launcher_monochrome`), paired with a matching in-app mark and GitHub hero banner.
+- **Screen-share & livestream friendly `FLAG_SECURE`:** Removes global `FLAG_SECURE` from `MainActivity` so Status and Networks screens stay visible during screen sharing and demos, while password-entry dialogs (`ConfigureDialog` and `RetypePasswordDialog`) remain strictly protected by `SecureFlagPolicy.SecureOn` and `TextObfuscationMode.Hidden`.
+
+---
+
 ## [1.1.0](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.0) · 2026-12-20
 
 Major engine upgrade and complete UI redesign—still **100% offline, zero `INTERNET` permission, zero ads/telemetry, and zero root**.

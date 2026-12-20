@@ -1,0 +1,62 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep obsidian-sapphire hardware base -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12"
+                android:startY="8"
+                android:endX="98"
+                android:endY="102">
+                <item android:offset="0.0" android:color="#111C33" />
+                <item android:offset="0.52" android:color="#0A0E17" />
+                <item android:offset="1.0" android:color="#05070B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Upper Apple Blue RF aura -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="36"
+                android:gradientRadius="52">
+                <item android:offset="0.0" android:color="#520071E3" />
+                <item android:offset="0.55" android:color="#1A0071E3" />
+                <item android:offset="1.0" android:color="#000071E3" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle lower Battery Green telemetry reflection -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="74"
+                android:gradientRadius="36">
+                <item android:offset="0.0" android:color="#2E00D959" />
+                <item android:offset="1.0" android:color="#0000D959" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Precision concentric RF instrument rings -->
+    <path
+        android:pathData="M54,21 A33,33 0 1,1 53.99,21 Z"
+        android:strokeWidth="0.7"
+        android:strokeColor="#14FFFFFF" />
+    <path
+        android:pathData="M54,31 A23,23 0 1,1 53.99,31 Z"
+        android:strokeWidth="0.6"
+        android:strokeColor="#0DFFFFFF" />
+</vector>

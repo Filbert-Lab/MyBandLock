@@ -3,18 +3,41 @@
   <desc id="desc">Precision RF spectrum illustration showing muted 2.4 GHz band and locked high-speed 5 GHz and 6 GHz bands.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#08080A"/>
-      <stop offset="55%" stop-color="#111114"/>
-      <stop offset="100%" stop-color="#16161B"/>
+      <stop offset="0%" stop-color="#080A10"/>
+      <stop offset="55%" stop-color="#0E121C"/>
+      <stop offset="100%" stop-color="#131620"/>
     </linearGradient>
     <radialGradient id="glowBlue" cx="0.72" cy="0.45" r="0.35">
-      <stop offset="0%" stop-color="#0071E3" stop-opacity="0.22"/>
+      <stop offset="0%" stop-color="#0071E3" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="#0071E3" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowGreen" cx="0.88" cy="0.52" r="0.3">
       <stop offset="0%" stop-color="#00D959" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#00D959" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="iconBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#13213D"/>
+      <stop offset="52%" stop-color="#0A0F1A"/>
+      <stop offset="100%" stop-color="#05070B"/>
+    </linearGradient>
+    <radialGradient id="iconAura" cx="0.5" cy="0.28" r="0.55">
+      <stop offset="0%" stop-color="#0071E3" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#0071E3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arcOuter" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4CC9FF"/>
+      <stop offset="52%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#005AD6"/>
+    </linearGradient>
+    <linearGradient id="arcInner" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BEE3FF"/>
+    </linearGradient>
+    <linearGradient id="lockBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#EAF0F7"/>
+      <stop offset="100%" stop-color="#CDD8E6"/>
+    </linearGradient>
     <linearGradient id="fill5" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#0071E3" stop-opacity="0.40"/>
       <stop offset="100%" stop-color="#0071E3" stop-opacity="0.01"/>
@@ -33,19 +56,22 @@
   <rect x="0" y="0" width="1280" height="320" rx="28" fill="url(#glowBlue)"/>
   <rect x="0" y="0" width="1280" height="320" rx="28" fill="url(#glowGreen)"/>
 
-  <!-- App Icon Mark (matches ic_launcher.xml) -->
-  <g transform="translate(56 66) scale(2.05)">
-    <rect width="48" height="48" rx="12" fill="#1C1C20" stroke="#2E2E34" stroke-width="0.9"/>
-    <path d="M9.5 16.5 Q24 4 38.5 16.5" fill="none" stroke="#0071E3" stroke-width="3.0" stroke-linecap="round"/>
-    <path d="M14.5 21.5 Q24 13 33.5 21.5 M19.5 29 V26.8 A4.5 4.5 0 0 1 28.5 26.8 V29" fill="none" stroke="#F5F5F7" stroke-width="3.0" stroke-linecap="round"/>
-    <rect x="15.5" y="28.5" width="17" height="10" rx="2.5" fill="#F5F5F7"/>
-    <circle cx="24" cy="33.5" r="2.1" fill="#00D959"/>
+  <!-- Flagship App Icon Mark -->
+  <g transform="translate(56 64) scale(2.12)">
+    <rect width="48" height="48" rx="12" fill="url(#iconBg)" stroke="#29364F" stroke-width="0.9"/>
+    <rect width="48" height="48" rx="12" fill="url(#iconAura)"/>
+    <path d="M11.2 14.2 A18.4 18.4 0 0 1 36.8 14.2" fill="none" stroke="url(#arcOuter)" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M15.8 18.6 A12.2 12.2 0 0 1 32.2 18.6" fill="none" stroke="url(#arcInner)" stroke-width="3.1" stroke-linecap="round"/>
+    <path d="M18.5 28.5 V26.6 A5.5 5.5 0 0 1 29.5 26.6 V28.5" fill="none" stroke="#DCE6F4" stroke-width="3.0" stroke-linecap="round"/>
+    <rect x="12.4" y="27.0" width="23.2" height="15.2" rx="4.6" fill="url(#lockBody)"/>
+    <circle cx="24" cy="34.6" r="3.4" fill="#0E1523"/>
+    <circle cx="24" cy="34.6" r="2.2" fill="#00E05E"/>
   </g>
 
   <!-- Title & Tagline -->
   <g font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-    <text x="176" y="130" fill="#F5F5F7" font-size="64" font-weight="600" letter-spacing="-2.4">MyBandLock</text>
-    <text x="178" y="166" fill="#8E8E93" font-size="21" font-weight="400">Precision Wi-Fi Band Lock for Android</text>
+    <text x="178" y="130" fill="#F5F5F7" font-size="64" font-weight="600" letter-spacing="-2.4">MyBandLock</text>
+    <text x="180" y="166" fill="#8E8E93" font-size="21" font-weight="400">Precision Wi-Fi Band Lock for Android</text>
   </g>
 
   <!-- Feature Pills -->
