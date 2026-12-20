@@ -29,7 +29,7 @@ Enable Wi-Fi and location, then grant precise location, background location, and
 adb -s emulator-5554 shell am instrument -w -e disposable yes app.mybandlock.test/app.mybandlock.DeviceChecks
 ```
 
-To regenerate UI preview screenshots with fictional data, pass `-e preview <name>` after `-e disposable yes`. Available previews are `access`, `scan`, `profile`, and `profile_light`. Export binary-safe PNGs with `adb -s emulator-5554 exec-out run-as app.mybandlock cat cache/<name>.png > <name>.png`.
+To regenerate UI preview screenshots with fictional data, pass `-e preview <name>` after `-e disposable yes`. Available previews are `access`, `scan`, `profile`, and `profile_light` (saved in `docs/images/` as `permissions.png`, `networks.png`, `status-dark.png`, and `status-light.png`). Export binary-safe PNGs with `adb -s emulator-5554 exec-out run-as app.mybandlock cat cache/<name>.png > <name>.png`.
 
 ## Device checklist
 

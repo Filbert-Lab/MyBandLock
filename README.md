@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" width="100%" alt="MyBandLock — Precision Wi-Fi Band Lock for Android 11+ · 100% Offline · No Root">
+  <img src="docs/images/hero-banner.svg" width="100%" alt="MyBandLock — Precision Wi-Fi Band Lock for Android 11+ · 100% Offline · No Root">
 </p>
 
 <p align="center">
@@ -35,13 +35,13 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/profile.png" width="23.5%" alt="OLED Dark mode showing live 5 GHz RF telemetry, Strict Lock mode, and automatic recovery counter">
+  <img src="docs/images/status-dark.png" width="23.5%" alt="OLED Dark mode showing live 5 GHz RF telemetry, Strict Lock mode, and automatic recovery counter">
   &nbsp;
   <img src="docs/images/status-light.png" width="23.5%" alt="Light mode showing live 6 GHz telemetry, tiered 6/5 GHz target, and Safe Fallback mode">
   &nbsp;
-  <img src="docs/images/scan.png" width="23.5%" alt="Band-grouped Wi-Fi scanner showing 6 GHz, 5 GHz, and 2.4 GHz access points with mesh BSSID selection">
+  <img src="docs/images/networks.png" width="23.5%" alt="Band-grouped Wi-Fi scanner showing 6 GHz, 5 GHz, and 2.4 GHz access points with mesh BSSID selection">
   &nbsp;
-  <img src="docs/images/access.png" width="23.5%" alt="Privacy-first permission checklist explaining why local Wi-Fi scanning requires location access">
+  <img src="docs/images/permissions.png" width="23.5%" alt="Privacy-first permission checklist explaining why local Wi-Fi scanning requires location access">
 </p>
 
 <p align="center"><sub>Rendered directly from the Compose UI using fictional networks. Interface language is currently Indonesian; Light &amp; OLED Dark themes follow system settings automatically.</sub></p>

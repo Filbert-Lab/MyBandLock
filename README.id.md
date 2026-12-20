@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" width="100%" alt="MyBandLock — Kunci Band Wi-Fi Presisi untuk Android 11+ · 100% Offline · Tanpa Root">
+  <img src="docs/images/hero-banner.svg" width="100%" alt="MyBandLock — Kunci Band Wi-Fi Presisi untuk Android 11+ · 100% Offline · Tanpa Root">
 </p>
 
 <p align="center">
@@ -35,13 +35,13 @@
 ## Tangkapan Layar
 
 <p align="center">
-  <img src="docs/images/profile.png" width="23.5%" alt="Mode Gelap OLED menampilkan telemetri 5 GHz langsung, mode Kunci ketat, dan penghitung pemulihan otomatis">
+  <img src="docs/images/status-dark.png" width="23.5%" alt="Mode Gelap OLED menampilkan telemetri 5 GHz langsung, mode Kunci ketat, dan penghitung pemulihan otomatis">
   &nbsp;
   <img src="docs/images/status-light.png" width="23.5%" alt="Mode Terang menampilkan telemetri 6 GHz langsung, target 6/5 GHz, dan mode Fallback aman">
   &nbsp;
-  <img src="docs/images/scan.png" width="23.5%" alt="Pemindai Wi-Fi per band menampilkan titik akses 6 GHz, 5 GHz, dan 2,4 GHz serta pemilihan BSSID mesh">
+  <img src="docs/images/networks.png" width="23.5%" alt="Pemindai Wi-Fi per band menampilkan titik akses 6 GHz, 5 GHz, dan 2,4 GHz serta pemilihan BSSID mesh">
   &nbsp;
-  <img src="docs/images/access.png" width="23.5%" alt="Daftar izin ramah privasi yang menjelaskan mengapa pemindaian Wi-Fi lokal membutuhkan akses lokasi">
+  <img src="docs/images/permissions.png" width="23.5%" alt="Daftar izin ramah privasi yang menjelaskan mengapa pemindaian Wi-Fi lokal membutuhkan akses lokasi">
 </p>
 
 <p align="center"><sub>Dirender langsung dari UI Compose dengan data jaringan fiktif. Tema Terang dan Gelap OLED mengikuti setelan sistem secara otomatis.</sub></p>
