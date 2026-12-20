@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">MyBandLock</string>
+    <string name="tile_label">MyBandLock</string>
     <style name="Theme.MyBandLock" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#102E2B</item>
-        <item name="android:colorAccent">#69E4C1</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorAccent">#0071E3</item>
     </style>
 </resources>

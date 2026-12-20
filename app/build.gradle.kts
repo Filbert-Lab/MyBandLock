@@ -16,8 +16,8 @@ android {
         applicationId = "app.mybandlock"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "app.mybandlock.DeviceChecks"
     }
     buildFeatures { compose = true }
@@ -59,9 +59,18 @@ androidComponents.onVariants { variant ->
     val audit = tasks.register("verify${suffix}Permissions") {
         inputs.file(manifest)
         doLast {
-            val allowed = setOf("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION",
-                "ACCESS_WIFI_STATE", "CHANGE_WIFI_STATE", "ACCESS_NETWORK_STATE")
-                .map { "android.permission.$it" }.toSet()
+            val allowed = setOf(
+                "ACCESS_FINE_LOCATION",
+                "ACCESS_COARSE_LOCATION",
+                "ACCESS_BACKGROUND_LOCATION",
+                "ACCESS_WIFI_STATE",
+                "CHANGE_WIFI_STATE",
+                "ACCESS_NETWORK_STATE",
+                "FOREGROUND_SERVICE",
+                "FOREGROUND_SERVICE_LOCATION",
+                "POST_NOTIFICATIONS",
+                "RECEIVE_BOOT_COMPLETED"
+            ).map { "android.permission.$it" }.toSet()
             val root = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
                 setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)

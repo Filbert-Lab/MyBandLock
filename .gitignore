@@ -4,6 +4,7 @@
 .codex/
 /AGENTS.md
 /MYBANDLOCK.md
+/PRODUCT.md
 **/build/
 local.properties
 *.iml

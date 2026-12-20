@@ -12,13 +12,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal data class ConfigureDraft(
+    val ssid: String,
+    val selectedBssids: Set<String>,
+    val targetBand: TargetBand,
+    val fallbackMode: FallbackMode,
+    val security: Security,
+    val availableModes: Set<Security>,
+    val availableBands: List<TargetBand>
+)
+
 internal data class ScreenState(
-    val access: Access = Access(false, false, false),
+    val access: Access = Access(precise = false, location = false, wifi = false),
     val connection: Connection? = null,
     val groups: Map<String, List<AccessPoint>> = emptyMap(),
+    val hiddenApCount: Int = 0,
     val selected: List<AccessPoint> = emptyList(),
-    val security: Security? = null,
-    val profile: Profile? = null,
+    val draft: ConfigureDraft? = null,
+    val config: StoredConfig = StoredConfig(),
+    val runtime: LockRuntimeState = LockRuntimeState(),
     val registration: Registration = Registration.UNKNOWN,
     val scanning: Boolean = false,
     val scanNotice: String? = null,
@@ -38,35 +50,92 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
     val state = mutable.asStateFlow()
     private var timeout: Job? = null
     private var foreground = false
+    private var scanCache: Map<String, Pair<AccessPoint, Long>> = emptyMap()
+
+    init {
+        viewModelScope.launch {
+            LockEngine.runtime.collect { rt ->
+                mutable.update { current ->
+                    current.copy(
+                        runtime = rt,
+                        connection = if (rt.serviceRunning) rt.connection else current.connection ?: rt.connection
+                    )
+                }
+            }
+        }
+    }
 
     fun resume() {
         foreground = true
         refreshAccess()
-        if (!state.value.busy) perform { null }
+        if (!state.value.busy) {
+            perform {
+                val cfg = store.load()
+                if (cfg.lockEnabled && cfg.profiles.any { it.remembered } && wifi.access().ready) {
+                    LockEngine.syncService(getApplication(), cfg)
+                }
+                null
+            }
+        }
     }
 
     fun pause() {
         foreground = false
         wifi.stop()
+        wifi.unregisterSuggestionListeners()
         timeout?.cancel()
-        mutable.update { it.copy(connection = null, groups = emptyMap(), selected = emptyList(),
-            security = null, scanning = false, scanNotice = null) }
+        scanCache = emptyMap()
+        mutable.update {
+            it.copy(
+                connection = if (it.runtime.serviceRunning) it.runtime.connection else null,
+                selected = emptyList(),
+                draft = null,
+                scanning = false,
+                scanNotice = null
+            )
+        }
     }
 
     private fun refreshAccess() {
         val access = wifi.access()
         if (state.value.access != access) {
             timeout?.cancel()
-            mutable.update { it.copy(access = access, groups = emptyMap(), selected = emptyList(),
-                security = null, scanning = false, scanNotice = null) }
+            if (!access.ready) scanCache = emptyMap()
+            mutable.update {
+                it.copy(
+                    access = access,
+                    groups = if (access.ready) it.groups else emptyMap(),
+                    hiddenApCount = if (access.ready) it.hiddenApCount else 0,
+                    selected = emptyList(),
+                    draft = null,
+                    scanning = false,
+                    scanNotice = null
+                )
+            }
         }
-        mutable.update { it.copy(connection = null) }
         try {
             wifi.observe(
                 onAccessChange = { if (wifi.access() != state.value.access) refreshAccess() },
-                onScan = { fresh -> if (state.value.scanning) showResults(fresh) },
-                onConnection = { value -> mutable.update { it.copy(connection = value) } }
+                onScan = { fresh ->
+                    if (state.value.scanning) {
+                        showResults(fresh)
+                    } else if (fresh && !state.value.busy) {
+                        refreshScanList(updateNotice = false, fresh = true)
+                    }
+                },
+                onConnection = { value ->
+                    LockEngine.updateLiveConnection(value)
+                    mutable.update { it.copy(connection = value) }
+                }
             )
+            wifi.registerSuggestionListeners(
+                executor = getApplication<Application>().mainExecutor,
+                onAuthFailure = { ssid -> LockEngine.onAuthFailure(getApplication(), ssid) },
+                onApprovalChanged = { approval -> LockEngine.updateApproval(getApplication(), approval) }
+            )
+            if (access.ready) {
+                refreshScanList(updateNotice = false, fresh = true)
+            }
         } catch (_: RuntimeException) {
             notice("Status Wi-Fi belum tersedia. Periksa izin di Setelan.")
         }
@@ -75,8 +144,15 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
     fun scan() {
         val now = state.value
         if (!foreground || now.scanning || now.busy || !now.access.ready) return
-        mutable.update { it.copy(scanning = true, scanNotice = null, message = null,
-            selected = emptyList(), security = null) }
+        mutable.update {
+            it.copy(
+                scanning = true,
+                scanNotice = null,
+                message = null,
+                selected = emptyList(),
+                draft = null
+            )
+        }
         if (runCatching { wifi.requestScan() }.getOrDefault(false)) {
             timeout = viewModelScope.launch {
                 delay(12_000)
@@ -89,83 +165,370 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showResults(fresh: Boolean) {
         timeout?.cancel()
-        val points = runCatching { wifi.cached()?.let(::grouped) }.getOrNull()
-        val note = when {
-            points == null -> "Hasil tidak dapat dibaca. Periksa izin lokasi."
+        refreshScanList(updateNotice = true, fresh = fresh)
+    }
+
+    private fun refreshScanList(updateNotice: Boolean, fresh: Boolean) {
+        val raw = runCatching { wifi.cached() }.getOrNull()
+        if (raw == null) {
+            if (updateNotice) {
+                mutable.update {
+                    it.copy(
+                        scanning = false,
+                        groups = emptyMap(),
+                        hiddenApCount = 0,
+                        scanNotice = "Hasil tidak dapat dibaca. Periksa izin lokasi."
+                    )
+                }
+            }
+            return
+        }
+        scanCache = mergeScanCache(scanCache, raw, System.currentTimeMillis())
+        val allPoints = scanCache.values.map { it.first }
+        val hiddenCount = allPoints.count { it.ssid.isBlank() }
+        val visible = grouped(allPoints.filter { it.ssid.isNotBlank() })
+        val note = if (!updateNotice) state.value.scanNotice else when {
             !fresh -> "Android membatasi atau menunda pemindaian. Hasil terakhir ditampilkan."
-            points.isEmpty() -> "Belum ada jaringan yang terlihat. Coba lagi di dekat router."
+            visible.isEmpty() -> "Belum ada jaringan yang terlihat. Coba lagi di dekat router."
             else -> null
         }
-        mutable.update { it.copy(scanning = false, groups = points.orEmpty(), scanNotice = note) }
+        mutable.update {
+            it.copy(
+                scanning = if (updateNotice) false else it.scanning,
+                groups = visible,
+                hiddenApCount = hiddenCount,
+                scanNotice = note
+            )
+        }
     }
 
     fun select(point: AccessPoint) {
         val now = state.value
-        if (now.busy || now.scanning || now.registration != Registration.NONE ||
-            point !in now.groups[point.ssid].orEmpty() || point.supported.isEmpty()) return
+        if (now.busy || now.scanning || point !in now.groups[point.ssid].orEmpty() ||
+            point.supportedForBand.isEmpty()
+        ) return
         val previous = now.selected.filter { it.ssid == point.ssid }
         val next = if (point in previous) previous - point else previous + point
-        val modes = commonModes(next)
+        val modes = commonModes(next, allowLowBand = true)
         if (next.isNotEmpty() && modes.isEmpty()) {
             notice("Tidak ada mode keamanan bersama. Pilih BSSID yang kompatibel.")
             return
         }
-        val mode = now.security?.takeIf { previous.isNotEmpty() && it in modes } ?: modes.firstOrNull()
-        mutable.update { it.copy(selected = next, security = mode, message = null) }
+        mutable.update { it.copy(selected = next, message = null) }
     }
 
-    fun choose(mode: Security) {
-        if (mode in commonModes(state.value.selected)) mutable.update { it.copy(security = mode) }
-    }
-
-    fun applySelection(password: String, remember: Boolean) {
+    fun startConfigureFromSelected() {
         val now = state.value
-        val mode = now.security ?: return
-        if (now.scanning || now.registration != Registration.NONE || !now.access.ready ||
-            mode !in commonModes(now.selected) || !validPassword(mode, password)) return
-        val profile = Profile(now.selected.first().ssid, now.selected.map { it.bssid }.toSet(),
-            mode, System.currentTimeMillis(), remember && mode != Security.OPEN)
+        val selected = now.selected
+        if (selected.isEmpty() || now.busy) return
+        val ssid = selected.first().ssid
+        val modes = commonModes(selected, allowLowBand = true)
+        if (modes.isEmpty()) {
+            notice("Tidak ada mode keamanan yang didukung pada BSSID pilihan.")
+            return
+        }
+        val bandsPresent = selected.map { it.band }.toSet()
+        val availableBands = buildList {
+            if (Band.FIVE in bandsPresent && Band.SIX in bandsPresent) add(TargetBand.FAST_FIRST)
+            if (Band.FIVE in bandsPresent) add(TargetBand.FIVE_ONLY)
+            if (Band.SIX in bandsPresent) add(TargetBand.SIX_ONLY)
+            if (Band.LOW in bandsPresent) add(TargetBand.TWO_FOUR_ONLY)
+        }.ifEmpty { listOf(TargetBand.FAST_FIRST) }
+        val defaultBand = when {
+            bandsPresent == setOf(Band.FIVE) -> TargetBand.FIVE_ONLY
+            bandsPresent == setOf(Band.SIX) -> TargetBand.SIX_ONLY
+            bandsPresent == setOf(Band.LOW) -> TargetBand.TWO_FOUR_ONLY
+            else -> TargetBand.FAST_FIRST
+        }
+        val defaultMode = preferredSecurity(modes, defaultBand) ?: return
+        mutable.update {
+            it.copy(
+                draft = ConfigureDraft(
+                    ssid = ssid,
+                    selectedBssids = selected.map { ap -> ap.bssid.lowercase() }.toSet(),
+                    targetBand = defaultBand,
+                    fallbackMode = FallbackMode.SAFE_FALLBACK,
+                    security = defaultMode,
+                    availableModes = modes,
+                    availableBands = availableBands
+                ),
+                message = null
+            )
+        }
+    }
+
+    fun startConfigureForSsid(ssid: String) {
+        val now = state.value
+        if (now.busy || now.scanning) return
+        val points = now.groups[ssid].orEmpty().filter { it.supportedForBand.isNotEmpty() }
+        if (points.isEmpty()) {
+            notice("Mode keamanan jaringan ini belum didukung.")
+            return
+        }
+        val hasSix = points.any { it.band == Band.SIX } && wifi.supports6GHz()
+        val hasFive = points.any { it.band == Band.FIVE } && wifi.supports5GHz()
+        val hasLow = points.any { it.band == Band.LOW }
+        val availableBands = buildList {
+            if (hasSix && hasFive) add(TargetBand.FAST_FIRST)
+            if (hasFive) add(TargetBand.FIVE_ONLY)
+            if (hasSix) add(TargetBand.SIX_ONLY)
+            if (hasLow) add(TargetBand.TWO_FOUR_ONLY)
+        }.ifEmpty { listOf(TargetBand.FIVE_ONLY) }
+
+        val defaultBand = when {
+            hasSix && hasFive -> TargetBand.FAST_FIRST
+            hasFive -> TargetBand.FIVE_ONLY
+            hasSix -> TargetBand.SIX_ONLY
+            else -> TargetBand.TWO_FOUR_ONLY
+        }
+        val bandPoints = points.filter { defaultBand.matches(it.band) }.ifEmpty { points }
+        val modes = commonModes(bandPoints, allowLowBand = true).ifEmpty {
+            bandPoints.flatMap { it.supportedForBand }.toSet()
+        }
+        val defaultMode = preferredSecurity(modes, defaultBand) ?: return
+        mutable.update {
+            it.copy(
+                selected = emptyList(),
+                draft = ConfigureDraft(
+                    ssid = ssid,
+                    selectedBssids = emptySet(),
+                    targetBand = defaultBand,
+                    fallbackMode = FallbackMode.SAFE_FALLBACK,
+                    security = defaultMode,
+                    availableModes = modes,
+                    availableBands = availableBands
+                ),
+                message = null
+            )
+        }
+    }
+
+    fun updateDraftBand(targetBand: TargetBand) {
+        val current = state.value.draft ?: return
+        val points = state.value.groups[current.ssid].orEmpty().filter { it.supportedForBand.isNotEmpty() }
+        val matching = points.filter { targetBand.matches(it.band) }.ifEmpty { points }
+        val modes = if (current.selectedBssids.isNotEmpty()) {
+            current.availableModes
+        } else {
+            commonModes(matching, allowLowBand = true).ifEmpty {
+                matching.flatMap { it.supportedForBand }.toSet()
+            }.ifEmpty { current.availableModes }
+        }
+        val nextSecurity = current.security.takeIf { it in modes }
+            ?: preferredSecurity(modes, targetBand)
+            ?: current.security
+        mutable.update {
+            it.copy(
+                draft = current.copy(
+                    targetBand = targetBand,
+                    availableModes = modes,
+                    security = nextSecurity
+                )
+            )
+        }
+    }
+
+    fun updateDraftFallback(mode: FallbackMode) {
+        val current = state.value.draft ?: return
+        mutable.update { it.copy(draft = current.copy(fallbackMode = mode)) }
+    }
+
+    fun updateDraftSecurity(security: Security) {
+        val current = state.value.draft ?: return
+        if (security in current.availableModes) {
+            mutable.update { it.copy(draft = current.copy(security = security)) }
+        }
+    }
+
+    fun dismissDraft() {
+        mutable.update { it.copy(draft = null) }
+    }
+
+    fun applyDraft(password: String, activeBackgroundLock: Boolean) {
+        val now = state.value
+        val draft = now.draft ?: return
+        if (!now.access.ready || !validPassword(draft.security, password)) return
+        // Auto-band mode (no manual BSSIDs) requires active background lock so the engine can pick BSSIDs.
+        val effectiveRemembered = activeBackgroundLock || draft.selectedBssids.isEmpty()
+        val profile = NetworkProfile(
+            ssid = draft.ssid,
+            allowedBssids = draft.selectedBssids,
+            targetBand = draft.targetBand,
+            fallbackMode = draft.fallbackMode,
+            security = draft.security,
+            created = System.currentTimeMillis(),
+            remembered = effectiveRemembered
+        )
+        mutable.update { it.copy(draft = null, selected = emptyList()) }
         perform {
-            if (wifi.registration(null) != Registration.NONE) return@perform "Hapus saran lama dahulu."
-            // Write first so interruption never leaves an unidentifiable system suggestion.
-            try {
-                store.save(profile, password)
-                val problem = wifi.suggest(profile, password)
-                if (problem != null) store.clear()
-                problem ?: "Saran diterima Android. Periksa koneksi aktif."
+            val previousConfig = runCatching { store.load() }.getOrDefault(StoredConfig())
+            val hadExisting = previousConfig.profiles.any { it.ssid == profile.ssid }
+            store.saveProfile(profile, password, lockEnabled = true)
+            val problem = try {
+                if (effectiveRemembered) {
+                    val aps = wifi.cached(180_000L).orEmpty().filter { it.ssid == profile.ssid }
+                    val initialTarget = LockPolicy.bestTargetAp(
+                        aps,
+                        -82,
+                        profile.targetBand,
+                        profile.allowedBssids
+                    )?.bssid
+                        ?: LockPolicy.anyTargetAp(aps, profile.targetBand, profile.allowedBssids)?.bssid
+                        ?: profile.allowedBssids.firstOrNull()
+                    wifi.setPinnedSuggestion(
+                        profile.ssid,
+                        profile.security,
+                        password,
+                        initialTarget,
+                        disconnectOld = true
+                    )
+                } else {
+                    wifi.setStaticSuggestions(profile, password)
+                }
             } catch (error: Exception) {
-                if (wifi.registration(profile) == Registration.MISSING) store.clear()
+                if (!hadExisting) runCatching { store.removeProfile(profile.ssid) }
                 throw error
+            }
+            if (problem != null) {
+                if (!hadExisting) runCatching { store.removeProfile(profile.ssid) }
+                return@perform problem
+            }
+            LockEngine.resetNetworkState(profile.ssid)
+            val savedConfig = store.load()
+            if (effectiveRemembered) {
+                val started = LockEngine.syncService(getApplication(), savedConfig)
+                LockEngine.tick(getApplication())
+                if (started) {
+                    "Kunci ${profile.targetBand.shortLabel} aktif. Pemantau latar belakang berjalan."
+                } else {
+                    "Saran terdaftar, tetapi pemantau latar belakang tertahan. Periksa izin lokasi sepanjang waktu."
+                }
+            } else {
+                LockEngine.syncService(getApplication(), savedConfig)
+                "Saran statis diterima Android. Periksa koneksi aktif."
             }
         }
     }
 
-    fun reapply() {
-        val now = state.value
-        val profile = now.profile ?: return
-        if (!profile.remembered || !now.access.ready ||
-            now.registration !in listOf(Registration.REGISTERED, Registration.MISSING)) return
+    fun setLockEnabled(enabled: Boolean) {
+        if (!state.value.access.ready && enabled) {
+            notice("Aktifkan Wi-Fi dan lokasi presisi terlebih dahulu.")
+            return
+        }
         perform {
-            wifi.suggest(profile, store.passwordFor(profile)) ?: "Saran dikirim ulang ke Android."
+            val ok = LockEngine.setLockEnabled(getApplication(), enabled)
+            when {
+                !enabled -> "Kunci dijeda. Wi-Fi kembali ke pemilihan normal Android."
+                ok -> "Kunci latar belakang diaktifkan kembali."
+                else -> "Kunci aktif, tetapi pemantau latar belakang tertahan izin Android."
+            }
         }
     }
 
-    fun unlock() = perform {
-        val removal = runCatching { wifi.removeAll() }
+    fun changeProfileBand(ssid: String, targetBand: TargetBand) {
+        perform {
+            store.updateProfile(ssid) { it.copy(targetBand = targetBand) }
+            LockEngine.resetNetworkState(ssid)
+            val cfg = store.load()
+            if (cfg.lockEnabled) {
+                LockEngine.syncService(getApplication(), cfg)
+                LockEngine.tick(getApplication())
+            }
+            "Target band diperbarui ke ${targetBand.label}."
+        }
+    }
+
+    fun changeProfileFallback(ssid: String, mode: FallbackMode) {
+        perform {
+            store.updateProfile(ssid) { it.copy(fallbackMode = mode) }
+            LockEngine.resetNetworkState(ssid)
+            val cfg = store.load()
+            if (cfg.lockEnabled) {
+                LockEngine.syncService(getApplication(), cfg)
+                LockEngine.tick(getApplication())
+            }
+            "Mode diperbarui ke ${mode.label}."
+        }
+    }
+
+    fun forceRepin(ssid: String) {
+        perform {
+            LockEngine.forceRepinNow(getApplication(), ssid)
+                ?: "Koneksi dipaksa ulang ke band pilihan. Tunggu beberapa detik."
+        }
+    }
+
+    fun retypePassword(ssid: String, password: String) {
+        perform {
+            val profile = store.load().profiles.find { it.ssid == ssid }
+                ?: return@perform "Profil tidak ditemukan."
+            if (!validPassword(profile.security, password)) {
+                return@perform "Sandi harus 8–63 karakter ASCII."
+            }
+            val updated = profile.copy(remembered = true)
+            store.saveProfile(updated, password, lockEnabled = true)
+            LockEngine.resetNetworkState(ssid)
+            val aps = wifi.cached(180_000L).orEmpty().filter { it.ssid == ssid }
+            val target = LockPolicy.bestTargetAp(aps, -82, updated.targetBand, updated.allowedBssids)?.bssid
+                ?: updated.allowedBssids.firstOrNull()
+            val problem = wifi.forceRepin(updated.ssid, updated.security, password, target ?: return@perform run {
+                wifi.setPinnedSuggestion(updated.ssid, updated.security, password, null, disconnectOld = true)
+                    ?: "Sandi diperbarui. Menunggu AP ${updated.targetBand.shortLabel}."
+            })
+            if (problem == null) {
+                val cfg = store.load()
+                LockEngine.syncService(getApplication(), cfg)
+                LockEngine.tick(getApplication())
+                "Sandi diperbarui dan dikirim ulang ke Android."
+            } else {
+                problem
+            }
+        }
+    }
+
+    fun removeNetwork(ssid: String) {
+        perform {
+            val removal = runCatching { wifi.removeForSsid(ssid, disconnect = true) }
+            store.removeProfile(ssid)
+            LockEngine.resetNetworkState(ssid)
+            val remaining = store.load()
+            LockEngine.syncService(getApplication(), remaining)
+            removal.getOrNull() ?: "Jaringan dan saran terkait telah dihapus."
+        }
+    }
+
+    fun unlockAll() = perform {
+        LockService.stop(getApplication())
+        WatchdogJobService.cancel(getApplication())
+        val removal = runCatching { wifi.removeAll(disconnect = true) }
         val wiped = runCatching { store.clear() }
+        LockEngine.resetAllStates(getApplication())
+        LockEngine.refreshTile(getApplication())
         when {
             wiped.isFailure -> "Data lokal belum sepenuhnya terhapus. Coba hapus lagi."
             removal.isFailure -> "Data lokal dihapus. Periksa izin kontrol Wi-Fi lalu ulangi penghapusan."
-            else -> removal.getOrNull() ?: "Semua saran dan data lokal MyBandLock sudah dihapus."
+            else -> removal.getOrNull() ?: "Semua saran, pemantau, dan data lokal MyBandLock sudah dihapus."
         }
     }
 
-    // One operation at a time. Reconcile against the system even after a partial failure or restart.
+    fun restartWatcher() {
+        perform {
+            val cfg = store.load()
+            val ok = LockEngine.syncService(getApplication(), cfg)
+            if (ok) {
+                LockEngine.tick(getApplication())
+                "Pemantau latar belakang kembali aktif."
+            } else {
+                "Android masih membatasi pemantau. Aktifkan lokasi sepanjang waktu di Setelan aplikasi."
+            }
+        }
+    }
+
     private fun perform(action: () -> String?) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val (profile, registration, feedback) = withContext(Dispatchers.IO) {
+            val (config, registration, feedback) = withContext(Dispatchers.IO) {
                 val feedback = try {
                     action()
                 } catch (_: SecurityException) {
@@ -174,20 +537,29 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
                     "Operasi gagal. Periksa keamanan jaringan atau hapus profil dan coba lagi."
                 }
                 val saved = runCatching { store.load() }
-                val registration = if (saved.isFailure) Registration.UNKNOWN else
-                    runCatching { wifi.registration(saved.getOrNull()) }.getOrDefault(Registration.UNKNOWN)
-                Triple(saved.getOrNull(), registration, feedback)
+                val config = saved.getOrDefault(StoredConfig())
+                val registration = if (saved.isFailure) {
+                    Registration.UNKNOWN
+                } else {
+                    runCatching { wifi.registration(config) }.getOrDefault(Registration.UNKNOWN)
+                }
+                Triple(config, registration, feedback)
             }
             mutable.update {
-                it.copy(busy = false, profile = profile, registration = registration,
-                    selected = if (registration == Registration.NONE) it.selected else emptyList(),
-                    security = if (registration == Registration.NONE) it.security else null,
-                    message = feedback ?: it.message)
+                it.copy(
+                    busy = false,
+                    config = config,
+                    registration = registration,
+                    message = feedback ?: it.message
+                )
             }
         }
     }
 
     fun notice(text: String?) = mutable.update { it.copy(message = text) }
 
-    override fun onCleared() = wifi.stop()
+    override fun onCleared() {
+        wifi.stop()
+        wifi.unregisterSuggestionListeners()
+    }
 }

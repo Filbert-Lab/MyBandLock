@@ -42,5 +42,9 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           aapt="$ANDROID_HOME/build-tools/37.0.0/aapt2"
           "$aapt" dump permissions "$apk" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort > "$RUNNER_TEMP/actual.txt"
-          printf '%s\n' android.permission.{ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,CHANGE_WIFI_STATE} | sort > "$RUNNER_TEMP/expected.txt"
+          printf '%s\n' android.permission.{ACCESS_BACKGROUND_LOCATION,ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,CHANGE_WIFI_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_LOCATION,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED} | sort > "$RUNNER_TEMP/expected.txt"
           diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"
+          if grep -qx 'android.permission.INTERNET' "$RUNNER_TEMP/actual.txt"; then
+            echo "ERROR: INTERNET permission must never be present" >&2
+            exit 1
+          fi

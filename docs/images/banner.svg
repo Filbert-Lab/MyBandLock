@@ -1,41 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="306" viewBox="0 0 1280 306" role="img" aria-labelledby="title desc">
-  <title id="title">MyBandLock</title>
-  <desc id="desc">An offline Android Wi-Fi utility. The 5 and 6 GHz curves are highlighted and the 2.4 GHz curve is muted.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">MyBandLock — Offline Wi-Fi Band Lock for Android 11+</title>
+  <desc id="desc">Precision RF spectrum illustration showing muted 2.4 GHz band and locked high-speed 5 GHz and 6 GHz bands.</desc>
   <defs>
-    <linearGradient id="bg" x2="1" y2="0.4">
-      <stop stop-color="#082925"/><stop offset="1" stop-color="#10443d"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#08080A"/>
+      <stop offset="55%" stop-color="#111114"/>
+      <stop offset="100%" stop-color="#16161B"/>
     </linearGradient>
-    <linearGradient id="wave" x2="0" y2="1">
-      <stop stop-color="#7be9c0" stop-opacity=".38"/><stop offset="1" stop-color="#7be9c0" stop-opacity=".01"/>
+    <radialGradient id="glowBlue" cx="0.72" cy="0.45" r="0.35">
+      <stop offset="0%" stop-color="#0071E3" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0071E3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="0.88" cy="0.52" r="0.3">
+      <stop offset="0%" stop-color="#00D959" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#00D959" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fill5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0071E3" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#0071E3" stop-opacity="0.01"/>
     </linearGradient>
-    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r="1" fill="#97e0c9" opacity=".19"/>
+    <linearGradient id="fill6" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00D959" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#00D959" stop-opacity="0.01"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1"/>
     </pattern>
   </defs>
-  <rect width="1280" height="306" rx="28" fill="url(#bg)"/>
-  <rect x="620" y="12" width="632" height="282" fill="url(#dots)"/>
-  <g transform="translate(53 74) scale(2.05)">
-    <rect width="48" height="48" rx="14" fill="#8ceec7"/>
-    <path d="M8 16Q24 2 40 16M13 21Q24 11 35 21M19 29V27A5 5 0 0 1 29 27V29" fill="none" stroke="#103b38" stroke-width="3.1" stroke-linecap="round"/>
-    <rect x="16" y="28" width="16" height="10" rx="2.5" fill="#103b38"/>
-    <rect x="22.5" y="31" width="3" height="4" rx="1" fill="#8ceec7"/>
+
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="28" fill="url(#bg)" stroke="#26262C" stroke-width="1"/>
+  <rect x="640" y="16" width="616" height="288" rx="20" fill="url(#grid)"/>
+  <rect x="0" y="0" width="1280" height="320" rx="28" fill="url(#glowBlue)"/>
+  <rect x="0" y="0" width="1280" height="320" rx="28" fill="url(#glowGreen)"/>
+
+  <!-- App Icon Mark (matches ic_launcher.xml) -->
+  <g transform="translate(56 66) scale(2.05)">
+    <rect width="48" height="48" rx="12" fill="#1C1C20" stroke="#2E2E34" stroke-width="0.9"/>
+    <path d="M9.5 16.5 Q24 4 38.5 16.5" fill="none" stroke="#0071E3" stroke-width="3.0" stroke-linecap="round"/>
+    <path d="M14.5 21.5 Q24 13 33.5 21.5 M19.5 29 V26.8 A4.5 4.5 0 0 1 28.5 26.8 V29" fill="none" stroke="#F5F5F7" stroke-width="3.0" stroke-linecap="round"/>
+    <rect x="15.5" y="28.5" width="17" height="10" rx="2.5" fill="#F5F5F7"/>
+    <circle cx="24" cy="33.5" r="2.1" fill="#00D959"/>
   </g>
-  <g font-family="Segoe UI,Helvetica,Arial,sans-serif">
-    <text x="177" y="150" fill="#f4fffa" font-size="72" font-weight="700" letter-spacing="-3">MyBandLock</text>
-    <text x="55" y="225" font-size="26" fill="#b3dcd0">Android 11+   ·   Offline   ·   No root</text>
+
+  <!-- Title & Tagline -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+    <text x="176" y="130" fill="#F5F5F7" font-size="64" font-weight="600" letter-spacing="-2.4">MyBandLock</text>
+    <text x="178" y="166" fill="#8E8E93" font-size="21" font-weight="400">Precision Wi-Fi Band Lock for Android</text>
   </g>
-  <path d="M643 224H1233" stroke="#689289" stroke-width="1.5"/>
-  <path d="M646 224C706 224 692 146 747 146S793 224 845 224" stroke="#84aaa2" fill="none" stroke-width="3" stroke-dasharray="6 6"/>
-  <path d="M802 224C879 224 865 83 930 83S984 224 1060 224Z" fill="url(#wave)"/>
-  <path d="M802 224C879 224 865 83 930 83S984 224 1060 224" fill="none" stroke="#8ceec7" stroke-width="4"/>
-  <path d="M989 224C1064 224 1055 111 1119 111S1165 224 1231 224Z" fill="url(#wave)"/>
-  <path d="M989 224C1064 224 1055 111 1119 111S1165 224 1231 224" fill="none" stroke="#cdffab" stroke-width="4"/>
-  <g stroke-width="4" stroke="#10443d">
-    <circle cx="930" cy="83" r="9" fill="#8ceec7"/><circle cx="1119" cy="111" r="9" fill="#cdffab"/>
+
+  <!-- Feature Pills -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="500">
+    <rect x="56" y="218" width="118" height="34" rx="17" fill="#1C1C20" stroke="#2C2C32" stroke-width="1"/>
+    <text x="115" y="240" text-anchor="middle" fill="#F5F5F7">Android 11+</text>
+
+    <rect x="186" y="218" width="186" height="34" rx="17" fill="#00D959" fill-opacity="0.14" stroke="#00D959" stroke-opacity="0.35" stroke-width="1"/>
+    <circle cx="206" cy="235" r="4" fill="#00D959"/>
+    <text x="286" y="240" text-anchor="middle" fill="#63F09A">100% Offline · Zero Net</text>
+
+    <rect x="384" y="218" width="102" height="34" rx="17" fill="#0071E3" fill-opacity="0.16" stroke="#0071E3" stroke-opacity="0.42" stroke-width="1"/>
+    <text x="435" y="240" text-anchor="middle" fill="#66B2FF">No Root</text>
+
+    <rect x="498" y="218" width="118" height="34" rx="17" fill="#1C1C20" stroke="#2C2C32" stroke-width="1"/>
+    <text x="557" y="240" text-anchor="middle" fill="#D1D1D6">Open Source</text>
   </g>
-  <g text-anchor="middle" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="22" font-weight="600">
-    <text x="747" y="258" fill="#a5c7bd">2.4 GHz</text>
-    <text x="930" y="258" fill="#8ceec7">5 GHz</text>
-    <text x="1119" y="258" fill="#cdffab">6 GHz</text>
+
+  <!-- RF Spectrum Baseline -->
+  <line x1="668" y1="232" x2="1228" y2="232" stroke="#3A3A40" stroke-width="1.5"/>
+
+  <!-- 2.4 GHz (Muted / Deprioritized) -->
+  <path d="M674 232 C726 232 720 156 768 156 S810 232 862 232" fill="none" stroke="#6E6E73" stroke-width="2.5" stroke-dasharray="6 6"/>
+
+  <!-- 5 GHz (Apple Blue) -->
+  <path d="M816 232 C888 232 882 82 948 82 S1008 232 1080 232 Z" fill="url(#fill5)"/>
+  <path d="M816 232 C888 232 882 82 948 82 S1008 232 1080 232" fill="none" stroke="#3AA0FF" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- 6 GHz (Battery Green) -->
+  <path d="M998 232 C1066 232 1062 104 1126 104 S1184 232 1226 232 Z" fill="url(#fill6)"/>
+  <path d="M998 232 C1066 232 1062 104 1126 104 S1184 232 1226 232" fill="none" stroke="#00D959" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Peak Telemetry Markers -->
+  <circle cx="948" cy="82" r="7" fill="#3AA0FF" stroke="#0E0E11" stroke-width="3"/>
+  <circle cx="1126" cy="104" r="7" fill="#00D959" stroke="#0E0E11" stroke-width="3"/>
+
+  <!-- Locked Telemetry Pill Badge -->
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600">
+    <rect x="896" y="42" width="104" height="24" rx="12" fill="#0071E3" fill-opacity="0.22" stroke="#3AA0FF" stroke-opacity="0.5"/>
+    <text x="948" y="58" text-anchor="middle" fill="#99CCFF">5180 MHz</text>
+
+    <rect x="1074" y="64" width="104" height="24" rx="12" fill="#00D959" fill-opacity="0.18" stroke="#00D959" stroke-opacity="0.5"/>
+    <text x="1126" y="80" text-anchor="middle" fill="#63F09A">6115 MHz</text>
+  </g>
+
+  <!-- Band Axis Labels -->
+  <g text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="18" font-weight="600">
+    <text x="768" y="266" fill="#6E6E73">2.4 GHz</text>
+    <text x="948" y="266" fill="#3AA0FF">5 GHz</text>
+    <text x="1126" y="266" fill="#00D959">6 GHz</text>
   </g>
 </svg>

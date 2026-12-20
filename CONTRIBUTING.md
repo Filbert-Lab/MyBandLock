@@ -1,10 +1,10 @@
 # Contributing to MyBandLock
 
-Start with a reproducible case. Describe what Android reported, what the app displayed and what changed. Keep samples fictional. For security issues, follow [SECURITY.md](SECURITY.md).
+Start with a reproducible case. Describe what Android reported, what the app displayed, and what changed. Keep samples fictional. For security issues, follow [SECURITY.md](SECURITY.md).
 
 ## Local build
 
-Use JDK 21, Android SDK Platform 37.1, Build Tools 37.0.0 and the checked-in Gradle wrapper. Configure `ANDROID_HOME` or create an untracked `local.properties` with `sdk.dir`. Windows users can substitute `.\gradlew.bat` for `./gradlew`.
+Use JDK 17+ (JDK 21 recommended), Android SDK Platform 37.1, Build Tools 37.0.0, and the checked-in Gradle wrapper. Configure `ANDROID_HOME` or create an untracked `local.properties` with `sdk.dir`. Windows users can substitute `.\gradlew.bat` for `./gradlew`.
 
 ```sh
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
@@ -15,7 +15,7 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. The optimized r
 
 ## Emulator checks
 
-Use an empty, disposable SDK phone emulator. Replace `emulator-5554` with its ID from `adb devices`. These tests create and remove synthetic network suggestions and a test profile. The runner requires explicit opt-in and a matching SDK emulator model.
+Use an empty, disposable SDK phone emulator. Replace `emulator-5554` with its ID from `adb devices`. These tests create and remove synthetic network suggestions, test profiles, and the background service/watchdog lifecycle. The runner requires explicit opt-in and a matching SDK emulator model.
 
 ```sh
 adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
@@ -23,31 +23,32 @@ adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debu
 adb -s emulator-5554 shell am start -n app.mybandlock/.MainActivity
 ```
 
-Enable Wi-Fi and location, then grant precise location in the app. Run the integration check and look for `checks=PASS`.
+Enable Wi-Fi and location, then grant precise location, background location, and notification permissions. Run the integration check and look for `checks=PASS`:
 
 ```sh
 adb -s emulator-5554 shell am instrument -w -e disposable yes app.mybandlock.test/app.mybandlock.DeviceChecks
 ```
 
-To regenerate a UI example, pass `-e preview scan` after `-e disposable yes`. The test renders a separate Compose tree with fictional data. Other options are `access` and `profile`. For a binary-safe shell, export the result with `adb -s emulator-5554 exec-out run-as app.mybandlock cat cache/scan.png > scan.png`.
+To regenerate UI preview screenshots with fictional data, pass `-e preview <name>` after `-e disposable yes`. Available previews are `access`, `scan`, `profile`, and `profile_light`. Export binary-safe PNGs with `adb -s emulator-5554 exec-out run-as app.mybandlock cat cache/<name>.png > <name>.png`.
 
 ## Device checklist
 
 | Scenario | Expected behavior |
 | --- | --- |
-| Android 11 and Android 12+ | Compare legacy connection information and the modern callback |
-| Precise access denied or location disabled | Checklist stays available with settings shortcuts |
-| Shared SSID and mesh | Only supported 5 GHz and 6 GHz radios with a compatible security mode can be selected |
-| WPA2/WPA3 transition | WPA3 is preferred and WPA2 can be selected where supported |
-| Cached scan | A notice distinguishes stale results |
-| Suggestion approved, declined or overridden | Live status reflects the actual connection independently |
-| Restart, resend and reset | No password is displayed. Reset removes local data and app suggestions |
+| Android 11 and Android 12–17 | Legacy `WifiInfo` and `NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` + `NETWORK_STATE_CHANGED` stay aligned |
+| Precise / background location or battery limits | Checklist remains clear and brand-neutral across OEMs with direct system shortcuts |
+| Shared SSID & mesh | Band-grouped scanner shows 2.4 / 5 / 6 GHz radios, hides blank-SSID backhaul VAPs, and retains bands across partial scans |
+| Strict (`Kunci ketat`) vs Safe Fallback (`Fallback aman`) | Strict recovers at 0 ms confirm delay; Safe Fallback protects connectivity with entry-RSSI gating and auto re-lock |
+| Android 16+ (API 36+) | Wrong-band BSSID triggers `disallowCurrentSuggestedNetwork` BSSID-only blocking before suggestion fallback |
+| Quick Settings tile & reboot | Tile pauses/resumes lock cleanly; `BootReceiver` + `WatchdogJobService` restore active monitoring |
+| Restart, auth timeout, and reset | Transient handshake timeout does not freeze a proven profile; **Unlock & Remove All** erases suggestions, local data, and Keystore key |
 
-Include the tested subset and any gaps in the pull request. Real roaming and band selection require suitable physical hardware.
+Include the tested subset and any gaps in your pull request. Real 5 GHz / 6 GHz roaming requires suitable physical hardware.
 
 ## Review boundaries
 
-- Keep framework Wi-Fi operations in `WifiBandController.kt` and cryptography in `CredentialCipher.kt`.
-- Preserve the five-permission allowlist. Avoid network clients, analytics, background services and sensitive logs.
-- Keep changes small and explain any new dependency or permission. Include tests for new policy behavior.
-- Do not commit machine configuration, signing material, real network details or APK files. Release binaries belong on GitHub Releases.
+- Keep framework Wi-Fi operations isolated in `WifiBandController.kt` and cryptography in `CredentialCipher.kt`.
+- Preserve the 10-permission allowlist and zero-`INTERNET` guarantee (`tools:node="remove"`). Never add network clients, analytics, ads, Crashlytics, or sensitive logs.
+- Keep dependencies minimal (no WorkManager, no third-party network/tracking SDKs) and explain any proposed dependency or permission before adding it. Include unit tests for policy changes.
+- Follow the design tokens and rules in [DESIGN.md](DESIGN.md) for UI changes.
+- Do not commit machine configuration, signing material, real network details, or APK files. Release binaries belong on GitHub Releases.

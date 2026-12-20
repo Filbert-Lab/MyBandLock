@@ -1,65 +1,185 @@
-<p align="center"><img src="docs/images/banner.svg" alt="MyBandLock · Android 11+ · Offline · Tanpa root" width="100%"></p>
-
 <p align="center">
-  <strong><a href="https://github.com/Filbert-Lab/MyBandLock/releases/latest">Unduh APK</a></strong> ·
-  <a href="README.md">English</a> ·
-  <a href="SECURITY.md">Keamanan</a> ·
-  <a href="CONTRIBUTING.md">Kontribusi</a>
+  <img src="docs/images/banner.svg" width="100%" alt="MyBandLock — Kunci Band Wi-Fi Presisi untuk Android 11+ · 100% Offline · Tanpa Root">
 </p>
 
-**MyBandLock** membantu memilih Wi-Fi 5 GHz atau 6 GHz saat router memakai satu nama untuk beberapa band. Pilih satu titik akses atau beberapa node mesh, lalu lihat koneksi yang benar-benar dipakai HP. Aplikasi bekerja offline tanpa root dan tanpa izin internet.
+<p align="center">
+  <a href="https://github.com/Filbert-Lab/MyBandLock/releases/latest"><img alt="Rilis terbaru" src="https://img.shields.io/github/v/release/Filbert-Lab/MyBandLock?style=for-the-badge&amp;color=0071E3&amp;label=rilis"></a>
+  <a href="https://github.com/Filbert-Lab/MyBandLock/releases"><img alt="Total unduhan" src="https://img.shields.io/github/downloads/Filbert-Lab/MyBandLock/total?style=for-the-badge&amp;color=0F8A43&amp;label=unduhan"></a>
+  <a href="https://github.com/Filbert-Lab/MyBandLock/actions/workflows/android.yml"><img alt="Android CI" src="https://img.shields.io/github/actions/workflow/status/Filbert-Lab/MyBandLock/android.yml?branch=main&amp;style=for-the-badge&amp;label=CI"></a>
+</p>
+
+<p align="center">
+  <img alt="Android 11+" src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&amp;logoColor=white">
+  <img alt="Tanpa Izin Internet" src="https://img.shields.io/badge/Izin_Internet-Diblokir_(0_akses)-0F8A43">
+  <img alt="Tanpa Root" src="https://img.shields.io/badge/Root-Tidak_Perlu-0071E3">
+  <a href="LICENSE"><img alt="Lisensi Apache 2.0" src="https://img.shields.io/badge/Lisensi-Apache--2.0-555555"></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://github.com/Filbert-Lab/MyBandLock/releases/latest">Unduh APK Bertanda Tangan</a></strong> &nbsp;·&nbsp;
+  <a href="README.md">English</a> &nbsp;·&nbsp;
+  <a href="#fitur-unggulan">Fitur</a> &nbsp;·&nbsp;
+  <a href="#cara-kerja">Cara kerja</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">Keamanan &amp; Verifikasi</a> &nbsp;·&nbsp;
+  <a href="DESIGN.md">Sistem Desain</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Build</a>
+</p>
+
+---
+
+**MyBandLock** mengunci HP Android ke Wi-Fi **6 GHz, 5 GHz, atau 2,4 GHz**—per jaringan, baik router tunggal maupun mesh/repeater—ketika semua band memakai nama SSID yang sama. Dibangun dengan Kotlin, Jetpack Compose, dan Material 3, aplikasi ini **100% offline tanpa izin `INTERNET`, tanpa iklan, tanpa telemetri/Crashlytics, dan tanpa root**.
 
 > [!IMPORTANT]
-> [Android menentukan koneksi akhir](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Saran yang terdaftar tidak menjamin HP akan selalu berada di band pilihan. Android masih bisa berpindah ke 2,4 GHz.
+> MyBandLock memakai [Wi-Fi Suggestion API resmi Android](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Android tetap menentukan koneksi akhir dan MyBandLock selalu membedakan *saran terdaftar* dari *koneksi nyata yang sedang dipakai*. Pada Android 11–15, firmware chip Wi-Fi masih bisa berpindah di dalam SSID yang sama—MyBandLock mendeteksi roaming Layer-2 dalam milidetik dan langsung menarik koneksi kembali (serta pada **Android 16+ / API 36+**, memblokir BSSID band yang salah langsung di daftar blokir firmware Android).
+
+## Tangkapan Layar
 
 <p align="center">
-  <img src="docs/images/access.png" width="31%" alt="Daftar izin yang dibutuhkan">
+  <img src="docs/images/profile.png" width="23.5%" alt="Mode Gelap OLED menampilkan telemetri 5 GHz langsung, mode Kunci ketat, dan penghitung pemulihan otomatis">
   &nbsp;
-  <img src="docs/images/scan.png" width="31%" alt="Memilih titik akses 5 GHz dan 6 GHz">
+  <img src="docs/images/status-light.png" width="23.5%" alt="Mode Terang menampilkan telemetri 6 GHz langsung, target 6/5 GHz, dan mode Fallback aman">
   &nbsp;
-  <img src="docs/images/profile.png" width="31%" alt="Status koneksi dan tombol hapus dalam mode gelap">
+  <img src="docs/images/scan.png" width="23.5%" alt="Pemindai Wi-Fi per band menampilkan titik akses 6 GHz, 5 GHz, dan 2,4 GHz serta pemilihan BSSID mesh">
+  &nbsp;
+  <img src="docs/images/access.png" width="23.5%" alt="Daftar izin ramah privasi yang menjelaskan mengapa pemindaian Wi-Fi lokal membutuhkan akses lokasi">
 </p>
 
-<p align="center"><sub>Pratinjau dari UI aplikasi dengan data jaringan fiktif.</sub></p>
+<p align="center"><sub>Dirender langsung dari UI Compose dengan data jaringan fiktif. Tema Terang dan Gelap OLED mengikuti setelan sistem secara otomatis.</sub></p>
+
+---
+
+## Mengapa MyBandLock?
+
+Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu nama SSID untuk 2,4 GHz, 5 GHz, dan 6 GHz**. Karena sinyal 2,4 GHz lebih mudah menembus tembok, Android sering menurunkan koneksi 5 GHz yang cepat ke 2,4 GHz yang padat—membuat kecepatan turun drastis dan ping melonjak—meski sinyal 5 GHz masih layak dipakai.
+
+| Aspek | MyBandLock |
+| --- | --- |
+| **Izin Internet** | **Diblokir permanen** (`tools:node="remove"` + audit CI `aapt2`) |
+| **Iklan / Analitik / Crashlytics** | **Nihil** — tanpa pustaka jaringan dan tanpa pelacak |
+| **Root atau ADB** | **Tidak perlu** — 100% API resmi Android 11+ |
+| **Target band per jaringan** | **6 / 5 GHz** (bertingkat), **5 GHz saja**, **6 GHz saja**, **2,4 GHz saja** |
+| **Dukungan banyak jaringan & mesh** | Ya — kunci Wi-Fi rumah, kantor, dan node repeater/mesh sekaligus |
+| **Pemulihan saat pindah band** | **Jeda konfirmasi 0 ms** di mode Kunci ketat + **blokir BSSID firmware API 36+** |
+| **Enkripsi sandi & profil** | Android Keystore **AES-256-GCM** (tanpa SSID/BSSID/sandi teks biasa di disk) |
+| **Kompatibilitas perangkat** | Netral merek untuk semua HP Android 11–17 |
+
+---
+
+## Fitur unggulan
+
+| Fitur | Penjelasan |
+| --- | --- |
+| **Kunci band per jaringan** | Pilih **6 / 5 GHz** (prioritas 6 GHz lalu 5 GHz), **5 GHz saja**, **6 GHz saja**, atau **2,4 GHz saja** untuk setiap jaringan. |
+| **Mode Kunci ketat 0 ms (`Kunci ketat`)** | Menangkap perpindahan firmware Layer-2 dalam milidetik lewat `NETWORK_STATE_CHANGED` + `NetworkCallback` dan langsung menarik kembali koneksi (`0 ms` jeda konfirmasi) tanpa mengalah di 2,4 GHz. |
+| **Fallback aman (`Fallback aman`)** | Beralih sementara ke band lain bila sinyal target benar-benar hilang, lalu mengunci ulang otomatis begitu sinyal kembali stabil—mencegah koneksi terputus lama. |
+| **Smart roaming mesh** | Otomatis berpindah antar-router/repeater di band target ketika titik akses lain **≥ +8 dB lebih kuat**, dengan histeresis anti bolak-balik. |
+| **Blokir BSSID firmware Android 16+** | Pada API 36+, memakai `WifiManager.disallowCurrentSuggestedNetwork` (`setBlockingBssidOnly(true)`) agar Android memblokir BSSID band yang salah langsung di `WifiBlocklistMonitor` / firmware Wi-Fi—tanpa izin tambahan. |
+| **Telemetri RF presisi** | Tampilan modern Terang & Gelap OLED ([DESIGN.md](DESIGN.md)) dengan indikator sinyal 4 batang, metrik tabular `MHz` / `dBm` / `Mbps`, BSSID aktif, sumber koneksi (*Saran MyBandLock* vs *Profil Android*), dan tombol cepat **Paksa kunci**. |
+| **Pemindai cerdas per band** | Menggabungkan cache pemindaian (TTL 2 menit) agar band-steering router tidak menyembunyikan 2,4/5 GHz, serta menyembunyikan VAP mesh/backhaul tanpa nama di catatan kaki. |
+| **Pemantau latar belakang & Quick Settings** | Foreground Service (`FOREGROUND_SERVICE_LOCATION`), watchdog `JobScheduler` 15 menit tanpa ketergantungan WorkManager, pulih otomatis setelah restart, dan ubin Quick Settings untuk jeda/lanjutkan sekali ketuk. |
+| **Diagnostik otomatis** | Mendeteksi profil lama Android yang menghalangi kunci, status persetujuan saran sistem, serta tahan terhadap timeout 4-way handshake sesaat di sinyal lemah. |
+| **Hapus total sekali ketuk** | **Unlock & Remove All** menghentikan pemantau, menghapus seluruh saran Wi-Fi dari Android, menghapus berkas profil terenkripsi, dan memusnahkan kunci Android Keystore. |
+
+---
+
+## Cara kerja
+
+```text
+                AP target tersedia                   AP target lain ≥ +8 dB lebih kuat
+  ┌───────┐ ─────────────────────────▶ ┌──────────┐ ─────────────────────────────────▶ Smart Roam
+  │ Mulai │                            │ TERKUNCI │
+  └───────┘ ──┐                        │ pin BSSID│ ◀───┐  firmware pindah band:
+              │ band target hilang     │          │     │  • Kunci ketat: tarik ulang 0 ms
+              ▼                        └──────────┘     │  • API 36+: blokir BSSID di firmware
+       ┌──────────────┐   lemah / putus     │  ▲        │
+       │FALLBACK AMAN │ ◀───────────────────┘  │        │
+       │ (band lain*) │ ───────────────────────┴────────┘  sinyal target kuat kembali
+       └──────────────┘        * Khusus "Fallback aman". "Kunci ketat" tidak mengalah ke 2,4 GHz.
+```
+
+### Struktur kode yang mudah diaudit
+
+- [`WifiBandController.kt`](app/src/main/java/app/mybandlock/WifiBandController.kt) — Seluruh pemindaian Wi-Fi, `NetworkCallback`, deteksi roaming Layer-2, saran BSSID, `forceRepin`, dan blokir BSSID API 36+.
+- [`LockPolicy.kt`](app/src/main/java/app/mybandlock/LockPolicy.kt) — Mesin keputusan murni untuk pemilihan band, smart roaming, pemulihan 0 ms, dan fallback aman (teruji penuh oleh unit test).
+- [`LockEngine.kt`](app/src/main/java/app/mybandlock/LockEngine.kt) & [`LockService.kt`](app/src/main/java/app/mybandlock/LockService.kt) — Pemantau latar belakang ringan dan pemulihan otomatis.
+- [`WatchdogJobService.kt`](app/src/main/java/app/mybandlock/WatchdogJobService.kt) — Penjaga 15 menit berbasis `JobScheduler` bawaan Android.
+- [`CredentialCipher.kt`](app/src/main/java/app/mybandlock/CredentialCipher.kt) & [`ProfileStore.kt`](app/src/main/java/app/mybandlock/ProfileStore.kt) — Enkripsi Android Keystore AES-256-GCM tanpa menyimpan SSID, BSSID, atau sandi dalam teks biasa.
+
+---
 
 ## Mulai menggunakan
 
-1. Unduh berkas `.apk` dari [rilis resmi](https://github.com/Filbert-Lab/MyBandLock/releases/latest). [Periksa checksum dan tanda tangan](SECURITY.md#verify-a-release), lalu buka berkas di HP Android 11 atau lebih baru.
-2. Aktifkan Wi-Fi dan layanan lokasi. Izinkan lokasi presisi **saat aplikasi digunakan**, lalu ketuk **Pindai**. Android [memerlukan izin lokasi untuk hasil pemindaian](https://developer.android.com/develop/connectivity/wifi/wifi-scan). Aplikasi tidak meminta koordinat GPS.
-3. SSID adalah nama jaringan. BSSID adalah alamat radio titik akses. Cocokkan dengan daftar di router sebelum memasukkan sandi. Pilih satu atau beberapa BSSID dalam jaringan yang sama lalu ketuk **Atur kunci**.
-4. Periksa mode keamanan, isi sandi bila diperlukan dan tekan **Kirim saran**. Setujui permintaan sistem Android jika muncul.
-5. Lihat kartu **Koneksi saat ini**. *Saran terdaftar* berarti Android menyimpan saran. *Terhubung ke BSSID pilihan* berarti nama, BSSID, dan band koneksi sesuai pilihan.
+1. **Pasang** APK bertanda tangan dari [GitHub Releases](https://github.com/Filbert-Lab/MyBandLock/releases/latest) (wajib Android 11+). Anda dapat [memeriksa checksum SHA-256 dan sertifikatnya](SECURITY.md#verify-a-release) terlebih dahulu.
+2. **Lengkapi izin lokal.** Aktifkan Wi-Fi dan layanan lokasi, izinkan lokasi presisi (serta lokasi sepanjang waktu, notifikasi, dan baterai tanpa pembatasan agar pemantau latar belakang stabil).
+3. **Pindai & kunci.** Buka tab **Jaringan**, ketuk **Pindai**, lalu ketuk **Kunci** pada jaringan dual-band/mesh Anda (atau centang BSSID tertentu). Pilih target band (**6 / 5 GHz**, **5 GHz**, **6 GHz**, atau **2,4 GHz**), pilih **Kunci ketat** atau **Fallback aman**, masukkan sandi Wi-Fi, lalu ketuk **Simpan & kunci**.
+4. **Setujui saran sistem.** Ketuk **Izinkan** pada notifikasi permintaan saran Wi-Fi Android. Jika HP masih tersambung lewat profil lama bawaan Android, buka **Setelan Wi-Fi** lalu pilih **Lupakan** pada salinan lama tersebut sekali saja.
+5. **Pantau di tab Status.** Kartu telemetri langsung menampilkan band aktif, frekuensi (`MHz`), sinyal (`dBm`), kecepatan tautan (`Mbps`), dan sumber *Saran MyBandLock*.
 
-Untuk mengganti profil, pilih **Unlock & Remove All**. MyBandLock menghapus semua saran miliknya, profil lokal dan kunci enkripsi. Koneksi bisa terputus. Profil manual di Android tetap tersimpan.
+Untuk mengembalikan semuanya seperti semula, ketuk **Unlock & Remove All**.
 
-## Kompatibilitas
+---
 
-| Jaringan | Dukungan |
+## Kompatibilitas jaringan
+
+| Jaringan / Band | Dukungan |
 | --- | --- |
-| 2,4 GHz | Ditampilkan sebagai pembanding |
-| 5 GHz | WPA2-Personal, WPA3-Personal, atau Open dengan konfirmasi risiko |
-| 6 GHz | WPA3-Personal, jika HP dan router mendukungnya |
-| Mesh | Beberapa BSSID dengan SSID dan mode keamanan yang sama |
-| Enterprise, WEP, OWE, SSID tersembunyi, mode tak dikenal | Tidak dapat dipilih |
+| **6 GHz** (Wi-Fi 6E / 7) | WPA3-Personal (SAE) pada perangkat dan router yang mendukung |
+| **5 GHz** | WPA2-Personal, WPA3-Personal, transisi WPA2/WPA3, atau Open (dengan konfirmasi risiko) |
+| **2,4 GHz** | Tampil sebagai pembanding dan dapat dipilih pada mode **2,4 GHz saja** |
+| **Mesh & repeater** | Smart roaming otomatis di semua node band target atau kunci beberapa BSSID sekaligus |
+| **Enterprise (802.1X), WEP, OWE, SSID tersembunyi** | Tidak didukung |
 
-Sinyal −48 dBm lebih kuat dari −75 dBm. Kekuatan sinyal saja belum menentukan kecepatan internet. Android juga bisa membatasi pemindaian berulang. Aplikasi menampilkan pemberitahuan jika memakai hasil sebelumnya.
+---
 
-## Jika HP masih memilih 2,4 GHz
+## Privasi & audit izin
 
-- Cek persetujuan saran, kekuatan sinyal, dan BSSID pada kartu koneksi.
-- Android bisa memprioritaskan profil manual lama. Jika sandi sudah disimpan dengan aman dan tersedia cara lain untuk terhubung kembali, pertimbangkan memilih **Lupakan** untuk profil lama di Setelan Wi-Fi.
-- Jika harus selalu terpisah, gunakan nama jaringan berbeda untuk setiap band di router yang mendukungnya.
+Manifest aplikasi secara tegas menghapus `android.permission.INTERNET` (`tools:node="remove"`), diperiksa otomatis oleh [Gradle](app/build.gradle.kts) di setiap build dan diaudit ulang pada APK rilis oleh [GitHub Actions CI](.github/workflows/android.yml) memakai `aapt2 dump permissions`.
 
-## Privasi
+| Izin Android | Fungsi |
+| --- | --- |
+| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Wajib dari Android untuk membaca hasil pemindaian, SSID, dan BSSID lokal (tanpa pelacakan GPS) |
+| `ACCESS_BACKGROUND_LOCATION` | Memungkinkan pemantau membaca band Wi-Fi saat layar mati atau aplikasi di latar belakang |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` | Membaca status Wi-Fi, memindai, mendaftarkan saran, dan memblokir BSSID salah di API 36+ |
+| `ACCESS_NETWORK_STATE` | Memantau koneksi dan validasi internet secara langsung lewat `NetworkCallback` |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | Menjaga pemantau kunci tetap berjalan di latar belakang |
+| `POST_NOTIFICATIONS` | Menampilkan status kunci dan peringatan (`VISIBILITY_PRIVATE`, tanpa SSID/BSSID/sandi) |
+| `RECEIVE_BOOT_COMPLETED` | Mengaktifkan kembali pemantau otomatis setelah HP dinyalakan ulang |
+| ~~`INTERNET`~~ | **Dihapus tegas (`tools:node="remove"`) — dijamin 0 koneksi jaringan** |
 
-Manifest hanya mengizinkan lokasi kasar dan presisi untuk identitas Wi-Fi, akses dan perubahan status Wi-Fi untuk pemindaian serta saran, dan akses status jaringan untuk koneksi langsung. Tidak ada izin internet, izin notifikasi aplikasi, iklan atau analitik.
+---
 
-Android menyimpan kredensial saran untuk koneksi otomatis. Opsi **Simpan terenkripsi** menambahkan salinan privat di aplikasi untuk mengirim ulang profil yang sama. Opsi ini mati secara default. Metadata dan sandi opsional dienkripsi memakai AES-256-GCM dan Android Keystore. Data aplikasi dikecualikan dari backup.
+## Tanya jawab
 
-[Kontrol Wi-Fi](app/src/main/java/app/mybandlock/WifiBandController.kt) · [Enkripsi](app/src/main/java/app/mybandlock/CredentialCipher.kt) · [Penyimpanan](app/src/main/java/app/mybandlock/ProfileStore.kt)
+<details>
+<summary><strong>HP masih memakai 2,4 GHz lewat "Profil Android"</strong></summary>
 
-## Build dan kontribusi
+Android memprioritaskan jaringan yang Anda simpan secara manual dibanding saran aplikasi. Buka **Setelan Wi-Fi**, pilih jaringan tersebut, lalu ketuk **Lupakan** sekali saja (pastikan Anda mengingat sandi Wi-Fi). Setelah itu Android akan menyambung otomatis melalui saran terkunci MyBandLock.
+</details>
 
-Gunakan JDK 21 dan Android SDK Platform 37.1. Jalankan `./gradlew assembleDebug testDebugUnitTest lintDebug` atau `.\gradlew.bat assembleDebug testDebugUnitTest lintDebug` di Windows. Panduan lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+<details>
+<summary><strong>Mengapa Android 11–15 masih bisa sesaat menyentuh 2,4 GHz sebelum ditarik kembali?</strong></summary>
 
-[Laporkan bug](https://github.com/Filbert-Lab/MyBandLock/issues/new/choose) · [Laporkan masalah keamanan secara privat](https://github.com/Filbert-Lab/MyBandLock/security/advisories/new) · [Lisensi Apache 2.0](LICENSE)
+Pada Android 11–15, firmware chip Wi-Fi dapat melakukan roaming Layer-2 mandiri dalam satu SSID yang sama, sedangkan API sistem untuk mematikan roaming per-SSID hanya dibuka untuk aplikasi sistem / Device Owner. MyBandLock menangkap perpindahan itu dalam milidetik dan langsung menariknya kembali tanpa jeda konfirmasi (`0 ms`) di mode **Kunci ketat** (dan di **Android 16+**, memblokir BSSID 2,4 GHz langsung di blocklist firmware). Untuk jaminan fisik 100% tanpa 1 ms pun pindah di Android 11–15, pisahkan nama SSID 5 GHz dan 2,4 GHz (atau matikan *Band Steering / 802.11v*) di router.
+</details>
+
+<details>
+<summary><strong>Apakah cocok untuk semua merek HP Android?</strong></summary>
+
+Ya. MyBandLock memakai API standar Android 11–17 yang netral terhadap merek perangkat (Samsung, Pixel, Xiaomi, OPPO, OnePlus, Realme, vivo, Motorola, ASUS, Sony, Nothing, dll.). Pada HP dengan pembatasan baterai latar belakang ketat, atur baterai MyBandLock ke **Tanpa pembatasan** lewat Info Aplikasi.
+</details>
+
+---
+
+## Build dari sumber
+
+Gunakan JDK 17+ (disarankan JDK 21) dan Android SDK Platform 37.1 (`build-tools;37.0.0`).
+
+```sh
+git clone https://github.com/Filbert-Lab/MyBandLock.git
+cd MyBandLock
+./gradlew assembleDebug testDebugUnitTest lintDebug
+```
+
+Di Windows gunakan `.\gradlew.bat`. Lihat [CONTRIBUTING.md](CONTRIBUTING.md) untuk uji emulator, verifikasi, dan panduan kontribusi.
+
+[Changelog](CHANGELOG.md) · [Sistem Desain](DESIGN.md) · [Keamanan](SECURITY.md) · [Laporkan Bug](https://github.com/Filbert-Lab/MyBandLock/issues/new/choose) · [Laporkan Celah Keamanan Privat](https://github.com/Filbert-Lab/MyBandLock/security/advisories/new) · [Lisensi Apache 2.0](LICENSE)

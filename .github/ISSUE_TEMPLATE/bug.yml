@@ -11,7 +11,7 @@ body:
     id: versions
     attributes:
       label: App version, Android version and phone model
-      placeholder: MyBandLock 1.0.0, Android 14, phone model (no serial number)
+      placeholder: MyBandLock 1.1.0, Android 14, phone model (no serial number)
     validations:
       required: true
   - type: dropdown
@@ -21,7 +21,9 @@ body:
       options:
         - Permissions or scanning
         - Network selection or approval
-        - Live status
+        - Background watcher or auto-recovery
+        - Live telemetry status
+        - Quick Settings tile
         - Local storage or reset
         - Other
     validations:

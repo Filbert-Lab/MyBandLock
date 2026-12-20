@@ -1,8 +1,8 @@
 package app.mybandlock
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -30,23 +30,73 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             var denied by remember { mutableStateOf(false) }
-            val launcher = rememberLauncherForActivityResult(
+
+            val locationLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestMultiplePermissions()
             ) { results ->
                 val fine = Manifest.permission.ACCESS_FINE_LOCATION
                 denied = results[fine] != true && !shouldShowRequestPermissionRationale(fine)
                 model.resume()
             }
+
+            val notificationLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { _ ->
+                model.resume()
+            }
+
+            val backgroundLocationLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                val bg = Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                if (!granted && !shouldShowRequestPermissionRationale(bg)) {
+                    settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                }
+                model.resume()
+            }
+
             MyBandLockScreen(
-                state, model, denied,
-                requestPermission = {
-                    launcher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,
-                        Manifest.permission.ACCESS_FINE_LOCATION))
+                state = state,
+                model = model,
+                denied = denied,
+                requestLocation = {
+                    locationLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                },
+                requestBackgroundLocation = {
+                    backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                },
+                requestNotifications = {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 },
                 appSettings = { settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) },
                 locationSettings = { settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
-                wifiSettings = { settings(Settings.ACTION_WIFI_SETTINGS) }
+                wifiSettings = { settings(Settings.ACTION_WIFI_SETTINGS) },
+                batterySettings = { openBatterySettings() }
             )
+        }
+    }
+
+    private fun openBatterySettings() {
+        // App Details -> Battery -> Unrestricted works consistently across Android 11+ OEMs
+        // without requiring users to search through a long system app list.
+        val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:$packageName".toUri()
+        }
+        try {
+            startActivity(appDetails)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                model.notice("Buka Info Aplikasi MyBandLock di Setelan untuk mengatur baterai.")
+            }
         }
     }
 
@@ -57,7 +107,7 @@ class MainActivity : ComponentActivity() {
         }
         try {
             startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
+        } catch (_: Exception) {
             model.notice("Buka Setelan Android secara manual.")
         }
     }
