@@ -2,6 +2,16 @@
 
 All notable changes to **MyBandLock** are documented here.
 
+## [1.1.2](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.2) · 2026-12-20
+
+Faster reconnect recovery and distinct aggressive vs. zero-disconnect lock modes.
+
+- **Aggressive `Paksa ketat` mode (`STRICT`):** Always forces back from the wrong band to your locked target BSSID (`0 ms` on first roam, flat `5 s` retry floor, `30 s` stability reset) without parking on 2.4 GHz.
+- **Dedicated `rescueScan` timer:** Separates post-disconnect rescue scanning (`3 s` trigger, `4 s` independent throttle) from background scan timestamps, fixing cases where reconnects waited 20 seconds for Android's periodic scan timer.
+- **Zero-disconnect `Stabil (tanpa putus)` mode preserved:** Continues to avoid mid-game/mid-call forced disconnects on Android 11–15 while using hardware BSSID blocklisting on Android 16+.
+
+---
+
 ## [1.1.1](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.1) · 2026-12-20
 
 Stability, visual polish, and screen-sharing improvements—still **100% offline, zero `INTERNET` permission, zero ads/telemetry, and zero root**.

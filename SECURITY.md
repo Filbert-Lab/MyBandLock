@@ -6,15 +6,15 @@ Security fixes target the latest release. Install updates manually from [GitHub 
 
 ## Verify a release
 
-Download the signed APK and `SHA256SUMS` from the same release. For version 1.1.1, run these commands in your download folder with Android SDK Build Tools on your `PATH`:
+Download the signed APK and `SHA256SUMS` from the same release. For version 1.1.2, run these commands in your download folder with Android SDK Build Tools on your `PATH`:
 
 ```sh
 sha256sum -c SHA256SUMS
-apksigner verify --verbose --print-certs MyBandLock-v1.1.1.apk
-aapt2 dump permissions MyBandLock-v1.1.1.apk
+apksigner verify --verbose --print-certs MyBandLock-v1.1.2.apk
+aapt2 dump permissions MyBandLock-v1.1.2.apk
 ```
 
-In PowerShell, compare `(Get-FileHash .\MyBandLock-v1.1.1.apk -Algorithm SHA256).Hash` with the value in `SHA256SUMS`. Confirm that signature verification succeeds, `android.permission.INTERNET` is absent from `aapt2 dump permissions`, and the **signer certificate SHA-256** matches the fingerprint below (distinct from the APK file checksum):
+In PowerShell, compare `(Get-FileHash .\MyBandLock-v1.1.2.apk -Algorithm SHA256).Hash` with the value in `SHA256SUMS`. Confirm that signature verification succeeds, `android.permission.INTERNET` is absent from `aapt2 dump permissions`, and the **signer certificate SHA-256** matches the fingerprint below (distinct from the APK file checksum):
 
 ```text
 b18667a585affb351ca821bad0954f34159da6cb01bae4b603409dab0acf75e5

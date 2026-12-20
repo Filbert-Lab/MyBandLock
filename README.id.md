@@ -71,7 +71,7 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
 | --- | --- |
 | **Kunci band per jaringan** | Pilih **6 / 5 GHz** (prioritas 6 GHz lalu 5 GHz), **5 GHz saja**, **6 GHz saja**, atau **2,4 GHz saja** untuk setiap jaringan. |
 | **Mode Stabil (`Stabil (tanpa putus)`)** | Mengunci 5/6 GHz saat menyambung/bangun tanpa pernah memutus paksa Wi-Fi yang sedang aktif di Android 11–15—aman untuk game online, panggilan suara, dan livestream. |
-| **Mode Kunci ketat (`Kunci ketat`)** | Mempertahankan pin band target tanpa fallback dan menarik kembali koneksi jika tertahan di 2,4 GHz ≥ 20 detik saat pemindaian segar membuktikan sinyal target kuat (≥ −70 dBm), dilindungi backoff anti putus-nyambung 2 / 5 / 10 menit. |
+| **Mode Paksa ketat (`Paksa ketat`)** | Langsung memutus dan menarik balik dari 2,4 GHz ke band target (`0 ms` pemicu pertama, jeda ulang singkat `5 dtk`, *rescue scan* terpisah `3 dtk`) tanpa pernah diam di band yang salah. |
 | **Smart roaming mesh** | Otomatis berpindah antar-router/repeater di band target ketika titik akses lain **≥ +8 dB lebih kuat**, dengan histeresis anti bolak-balik. |
 | **Blokir BSSID firmware Android 16+** | Pada API 36+, memakai `WifiManager.disallowCurrentSuggestedNetwork` (`setBlockingBssidOnly(true)`) agar Android memblokir BSSID band yang salah langsung di `WifiBlocklistMonitor` / firmware Wi-Fi—tanpa izin tambahan. |
 | **Telemetri RF presisi** | Tampilan modern Terang & Gelap OLED ([DESIGN.md](DESIGN.md)) dengan indikator sinyal 4 batang, metrik tabular `MHz` / `dBm` / `Mbps`, BSSID aktif, sumber koneksi (*Saran MyBandLock* vs *Profil Android*), dan tombol cepat **Paksa kunci**. |
@@ -90,11 +90,11 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
   │ Mulai │                            │ TERKUNCI │
   └───────┘ ──┐                        │ pin BSSID│ ◀───┐  firmware pindah band:
               │ band target hilang     │          │     │  • Stabil: tetap online (tanpa putus)
-              ▼                        └──────────┘     │  • Kunci ketat: pulih anti putus-nyambung
+              ▼                        └──────────┘     │  • Paksa ketat: tarik balik langsung (5 dtk)
        ┌──────────────┐   lemah / putus     │  ▲        │  • API 36+: blokir BSSID di firmware
        │FALLBACK AMAN │ ◀───────────────────┘  │        │
        │ (band lain*) │ ───────────────────────┴────────┘  sinyal target kuat kembali
-       └──────────────┘        * Khusus "Stabil (tanpa putus)". "Kunci ketat" mempertahankan pin.
+       └──────────────┘        * Khusus "Stabil (tanpa putus)". "Paksa ketat" tidak diam di 2,4 GHz.
 ```
 
 ### Struktur kode yang mudah diaudit

@@ -23,6 +23,7 @@ class LockService : Service() {
     private var quickRecheckFuture: ScheduledFuture<*>? = null
     private var quickRecheckTargetAt = 0L
     private var lastScanAt = 0L
+    private var lastRescueScanAt = 0L
     private var lastScreenOffEvalAt = 0L
     private var lastNotificationText = ""
     private var lastTickResult = TickResult()
@@ -147,8 +148,13 @@ class LockService : Service() {
             val result = LockEngine.tick(this, conn, connectionKnown)
             lastTickResult = result
             val now = System.currentTimeMillis()
-            if (result.rescueScan && now - lastScanAt >= 10_000L) {
-                if (wifi.requestScan()) lastScanAt = now
+            // Dedicated rescueScan timer (separate from lastScanAt) prevents a prior background scan
+            // from blocking reconnect recovery and leaving Wi-Fi waiting 20 s for Android's timer.
+            if (result.rescueScan && now - lastRescueScanAt >= 4_000L) {
+                if (wifi.requestScan()) {
+                    lastRescueScanAt = now
+                    lastScanAt = now
+                }
             } else if (result.requestFreshScan && now - lastScanAt >= 20_000L) {
                 if (wifi.requestScan()) lastScanAt = now
             }

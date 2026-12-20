@@ -330,7 +330,7 @@ internal object LockEngine {
                             allowFirmwareBssidBlock = canBlockFirmwareBssid
                         )
                         if (err != null) lastErr = err
-                        quickDelayMs = minDelay(quickDelayMs, 4_200L)
+                        quickDelayMs = minDelay(quickDelayMs, 3_100L)
                     }
                     LockAction.ReleaseFallback -> {
                         val err = wifi.setPinnedSuggestion(
@@ -373,10 +373,10 @@ internal object LockEngine {
                 val repinSince = decision.state.repinPendingSince
                 if (repinSince != null && conn == null) {
                     val elapsed = now - repinSince
-                    if (elapsed >= 4_000L) {
+                    if (elapsed >= 3_000L) {
                         rescueScan = true
                     } else {
-                        quickDelayMs = minDelay(quickDelayMs, (4_200L - elapsed).coerceAtLeast(500L))
+                        quickDelayMs = minDelay(quickDelayMs, (3_100L - elapsed).coerceAtLeast(400L))
                     }
                 }
                 if (decision.state.savedCopyBlocking) blockingDetected = true
@@ -428,7 +428,7 @@ internal object LockEngine {
             state.authFailed -> "Sandi Wi-Fi ditolak · ketuk untuk perbaiki"
             state.savedCopyBlocking -> "Tertahan profil Wi-Fi tersimpan Android"
             state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${focused.targetBand.shortLabel}…"
-            state.waitingCooldown -> "Menjaga koneksi stabil · jeda anti putus-nyambung"
+            state.waitingCooldown -> "Menarik kembali ke ${focused.targetBand.shortLabel}…"
             state.wrongBandSince != null -> "Memantau kestabilan ${focused.targetBand.shortLabel}…"
             state.borderlineSignal -> "Menjaga koneksi tanpa putus"
             state.pinnedBssid != null && conn != null && conn.ssid == focused.ssid &&
