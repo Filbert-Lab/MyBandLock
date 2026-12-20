@@ -202,9 +202,11 @@ internal object LockEngine {
         val current = wifi.readCurrentConnection() ?: mutableRuntime.value.connection
         if (current?.matches(profile) == true) return "Sudah terhubung ke band pilihan."
         val target = if (profile.targetBand == TargetBand.FIVE_ONLY) {
+            val strict = profile.fallbackMode == FallbackMode.STRICT
             LockPolicy.bestTargetAp(aps.filter { profile.security in it.supportedForBand },
-                -70, profile.targetBand, profile.allowedBssids, 15_000L)?.bssid
-                ?: return "Belum ada sinyal 5 GHz kuat dan baru. Pindai ulang di dekat router."
+                if (strict) Int.MIN_VALUE else -70, profile.targetBand, profile.allowedBssids, 15_000L)?.bssid
+                ?: return if (strict) "Pindai ulang untuk menemukan 5 GHz yang sesuai."
+                    else "Belum ada sinyal 5 GHz kuat dan baru. Pindai ulang di dekat router."
         } else LockPolicy.bestTargetAp(aps, -95, profile.targetBand, profile.allowedBssids)?.bssid
             ?: LockPolicy.anyTargetAp(aps, profile.targetBand, profile.allowedBssids)?.bssid
             ?: profile.allowedBssids.firstOrNull()
@@ -212,12 +214,16 @@ internal object LockEngine {
             ?: return "Belum ada AP ${profile.targetBand.shortLabel} terdeteksi. Pindai ulang di dekat router."
 
         val now = System.currentTimeMillis()
-        val liveConn = mutableRuntime.value.connection ?: wifi.readCurrentConnection()
+        val liveConn = wifi.readCurrentConnection(requireCompleted = true)
         val blockWrongBssid = liveConn != null &&
             liveConn.ssid == ssid &&
             liveConn.viaSuggestion != false &&
             !liveConn.bssid.equals(target, ignoreCase = true)
-        val blockSeconds = if (profile.fallbackMode == FallbackMode.STRICT) 1_800 else 180
+        val blockSeconds = when {
+            profile.fallbackMode != FallbackMode.STRICT -> 180
+            profile.targetBand == TargetBand.FIVE_ONLY -> 60
+            else -> 1_800
+        }
         val error = wifi.forceRepin(
             profile.ssid,
             profile.security,
@@ -239,6 +245,7 @@ internal object LockEngine {
                 borderlineSignal = false,
                 authFailed = false,
                 lastRepinAt = now,
+                repinCount = prev.repinCount + 1,
                 totalRepins = prev.totalRepins + 1
             )
             mutableRuntime.update {
@@ -334,6 +341,13 @@ internal object LockEngine {
                         }
                     }
                     is LockAction.ForceRepin -> {
+                        if (fiveOnly) {
+                            // A callback may be stale by the time this tick acquires the lock.
+                            val live = wifi.readCurrentConnection(requireCompleted = true)
+                            if (live == null || live.ssid != profile.ssid || live.viaSuggestion == false ||
+                                live.frequency != conn?.frequency || !live.bssid.equals(conn.bssid, true)
+                            ) continue
+                        }
                         val canBlockFirmwareBssid = conn != null &&
                             conn.ssid == profile.ssid &&
                             conn.viaSuggestion != false &&
@@ -381,7 +395,7 @@ internal object LockEngine {
                 if (wrongSince != null) {
                     val confirmRem = (policyConfig.effectiveConfirmMs() - (now - wrongSince)).coerceAtLeast(0L)
                     val cooldownRem = if (decision.state.lastRepinAt != null) {
-                        val cd = LockPolicy.repinCooldownMs(decision.state.repinCount, policyConfig.fallbackMode)
+                        val cd = policyConfig.retryDelayMs(decision.state.repinCount)
                         (cd - (now - decision.state.lastRepinAt)).coerceAtLeast(0L)
                     } else {
                         0L
@@ -447,7 +461,8 @@ internal object LockEngine {
             state.authFailed -> "Sandi Wi-Fi ditolak · ketuk untuk perbaiki"
             state.savedCopyBlocking -> "Tertahan profil Wi-Fi tersimpan Android"
             state.repinPendingSince != null && conn == null -> "Menyambung ulang ke ${focused.targetBand.shortLabel}…"
-            state.waitingCooldown -> "Menarik kembali ke ${focused.targetBand.shortLabel}…"
+            state.needsFreshScan -> "Menunggu hasil pindai baru"
+            state.waitingCooldown -> "Menunggu sebelum mencoba ${focused.targetBand.shortLabel} lagi"
             state.wrongBandSince != null -> "Memantau kestabilan ${focused.targetBand.shortLabel}…"
             state.borderlineSignal -> "Di luar target · menunggu perpindahan Android"
             state.pinnedBssid != null && conn != null && conn.matches(focused) &&

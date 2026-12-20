@@ -16,8 +16,8 @@ android {
         applicationId = "app.mybandlock"
         minSdk = 30
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.1.4"
         testInstrumentationRunner = "app.mybandlock.DeviceChecks"
     }
     buildFeatures { compose = true }

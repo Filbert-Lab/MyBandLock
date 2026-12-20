@@ -142,12 +142,12 @@ class BandPolicyTest {
 
     }
 
-    @Test fun fiveOnlyNeverCyclesOnWeakStaleMissingOrStrongSignal() {
+    @Test fun stableFiveNeverCyclesOnWeakStaleMissingOrStrongSignal() {
         val five = ap(5180, "05")
         val low = ap(2437, "02")
         val live = Connection("TestNet", low.bssid, 2437, -45, viaSuggestion = true)
-        for (mode in FallbackMode.entries) for (block in listOf(true, false)) {
-            val cfg = PolicyConfig(TargetBand.FIVE_ONLY, mode, supportsFirmwareBssidBlock = block)
+        for (block in listOf(true, false)) {
+            val cfg = PolicyConfig(TargetBand.FIVE_ONLY, FallbackMode.SAFE_FALLBACK, supportsFirmwareBssidBlock = block)
             var state = NetworkLockState(pinnedBssid = five.bssid)
             repeat(120) { n ->
                 val scan = when (n % 4) {
@@ -162,6 +162,42 @@ class BandPolicyTest {
                 assertEquals(0, step.state.totalRepins)
                 state = step.state
             }
+        }
+    }
+
+    @Test fun strictFiveForcesWeakTargetWithBackoffAcrossDisconnects() {
+        val weak = ap(5180, "05", rssi = -94, ageMs = 15_000L)
+        val low = ap(2412, "02")
+        val live = Connection("TestNet", low.bssid, 2412, -45, viaSuggestion = true)
+        val cfg = PolicyConfig(TargetBand.FIVE_ONLY, FallbackMode.STRICT, setOf(weak.bssid))
+        var state = NetworkLockState()
+        fun tick(time: Long, connection: Connection?) = LockPolicy.decide("TestNet", state,
+            listOf(low, weak, ap(5240, "06")), connection, time, cfg).also { state = it.state }.action
+        assertEquals(LockAction.Pin(weak.bssid), tick(0, null))
+        for (time in listOf(1L, 60_001L, 240_001L, 840_001L)) {
+            if (time > 1) assertEquals(LockAction.None, tick(time - 1, live))
+            assertEquals(LockAction.ForceRepin(weak.bssid, 60), tick(time, live))
+            assertEquals(LockAction.None, tick(time + 1, null))
+        }
+        val connected = live.copy(bssid = weak.bssid, frequency = 5180, rssi = -96)
+        assertEquals(LockAction.None, tick(841_000, connected))
+        assertEquals(LockAction.None, tick(871_000, connected))
+        assertEquals(LockAction.ForceRepin(weak.bssid, 60), tick(872_000, live))
+    }
+
+    @Test fun strictFiveRequiresFreshTargetAndKnownWrongBand() {
+        val five = ap(5180, "05", rssi = -92)
+        val live = Connection("TestNet", ap(2412, "02").bssid, 2412, -42, viaSuggestion = true)
+        val cfg = PolicyConfig(TargetBand.FIVE_ONLY, FallbackMode.STRICT)
+        val state = NetworkLockState(pinnedBssid = five.bssid)
+        for (scan in listOf(emptyList(), listOf(five.copy(ageMs = 15_001L)))) {
+            val result = LockPolicy.decide("TestNet", state, scan, live, 1L, cfg)
+            assertTrue(result.state.needsFreshScan)
+            assertEquals(LockAction.None, result.action)
+        }
+        for (other in listOf(live.copy(ssid = "Other"), live.copy(frequency = 0),
+            live.copy(viaSuggestion = false), live.copy(bssid = null))) {
+            assertEquals(LockAction.None, LockPolicy.decide("TestNet", state, listOf(five), other, 1L, cfg).action)
         }
     }
 
@@ -246,13 +282,13 @@ class BandPolicyTest {
         assertEquals(LockAction.None, dPaused.action)
         assertTrue(dPaused.state.authFailed)
 
-        // Once Android reconnects to the same SSID, authFailed auto-clears without a disruptive retry.
+        // Once Android reconnects to the same SSID, authFailed auto-clears and strict recovery resumes.
         val roamed = Connection("TestNet", ap2.bssid, 2457, -58, validated = true, viaSuggestion = true)
         val dRecovered = LockPolicy.decide("TestNet", dPaused.state, listOf(ap5, ap2), roamed, 12_000L, strictCfg)
         assertFalse(dRecovered.state.authFailed)
         assertEquals(0, dRecovered.state.authFailureCount)
         assertTrue(dRecovered.state.hasConnectedOnce)
-        assertEquals(LockAction.None, dRecovered.action)
+        assertEquals(LockAction.ForceRepin(ap5.bssid, 60), dRecovered.action)
     }
 
     @Test fun lockPolicyFastFallbackIfForceRepinStaysDisconnected() {

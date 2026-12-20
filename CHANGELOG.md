@@ -2,6 +2,11 @@
 
 All notable changes to **MyBandLock** are documented here.
 
+## [1.1.4](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.4) · 2026-12-20
+
+- Retry 5 GHz even on weak signals in strict 5 GHz-only mode. Automatic recovery requires background locking and can interrupt Wi-Fi.
+- Require a fresh, compatible target for forced recovery. Space retries by 1, 3, then 10 minutes and leave a working 5 GHz link alone.
+
 ## [1.1.3](https://github.com/Filbert-Lab/MyBandLock/releases/tag/v1.1.3) · 2026-12-20
 
 - Strict 5 GHz profiles keep their target without repeatedly disconnecting an active link. Android still controls roaming and can remain on 2.4 GHz.

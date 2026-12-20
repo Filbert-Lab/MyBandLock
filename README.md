@@ -30,7 +30,7 @@
 **MyBandLock** locks your Android phone to **6 GHz, 5 GHz, or 2.4 GHz Wi-Fi**—per network, across single routers and multi-node mesh setups—when all bands share the same SSID. Built with Kotlin, Jetpack Compose, and Material 3, it is **100% offline with zero `INTERNET` permission, zero ads, zero telemetry/Crashlytics, and zero root**.
 
 > [!IMPORTANT]
-> MyBandLock uses Android's official [Wi-Fi Suggestion API](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Android always makes the final connection decision and clearly separates *registered suggestions* from the *actual observed connection*. On Android 11–15, Wi-Fi chip firmware can still roam inside a shared SSID—**Stabil (tanpa putus)** mode avoids disruptive mid-game/mid-call disconnects, **Kunci ketat** adds anti-thrash guarded auto-recovery when 5/6 GHz is strong, and **Android 16+ (API 36+)** blocks wrong-band BSSIDs directly in Android's firmware roaming blocklist.
+> MyBandLock uses Android's official [Wi-Fi Suggestion API](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Android always makes the final connection decision and clearly separates *registered suggestions* from the *actual observed connection*.
 
 ## Screenshots
 
@@ -73,7 +73,7 @@ MyBandLock solves this with **full architectural transparency**:
 | --- | --- |
 | **Per-network band locking** | Choose **6 / 5 GHz** (prefers 6 GHz, steps down to 5 GHz), **5 GHz only**, **6 GHz only**, or **2.4 GHz only** for each saved network. |
 | **Zero-disconnect Stabil mode (`Stabil (tanpa putus)`)** | Pins 5/6 GHz on every connect/wake and never force-disconnects an active Wi-Fi session on Android 11–15—ideal for online gaming, voice calls, and livestreams. |
-| **Strict mode (`Paksa ketat`)** | With **5 GHz saja**, keep a 5 GHz suggestion even during signal loss. No automatic disconnect or forced retry. Android can stay on another band until it roams or reconnects. Other strict targets may force a reconnect. |
+| **Strict mode (`Paksa ketat`)** | With **5 GHz saja** and background locking, retry even on a weak signal. Wi-Fi may disconnect. Retries wait 1, 3, then 10 minutes. |
 | **Smart mesh roaming** | Automatically moves between router and mesh/repeater nodes on your target band when another AP is **≥ +8 dB stronger**, with hysteresis to avoid flapping. |
 | **Android 16+ hardware BSSID blocking** | On API 36+, calls `WifiManager.disallowCurrentSuggestedNetwork` with `BlockingOption.setBlockingBssidOnly(true)` so Android pushes the wrong-band BSSID straight to `WifiBlocklistMonitor` / chip firmware—zero extra permissions. |
 | **Live RF telemetry instrument** | Precision Apple-inspired Light & OLED Dark interface ([DESIGN.md](DESIGN.md)) with 4-bar RSSI meter, tabular `MHz` / `dBm` / `Mbps` metrics, live BSSID, connection source (*Saran MyBandLock* vs *Profil Android*), and one-tap **Paksa kunci**. |
@@ -92,7 +92,7 @@ MyBandLock solves this with **full architectural transparency**:
   │ Start │                            │  LOCKED  │
   └───────┘ ──┐                        │ pinned   │ ◀───┐  firmware roamed off band:
               │ target band absent     │ BSSID    │     │  • Stabil: stays online (no drop)
-              ▼                        └──────────┘     │  • Paksa ketat: keep current link for 5 GHz only
+              ▼                        └──────────┘     │  • Paksa ketat: retry even on weak 5 GHz
        ┌──────────────┐   weak / gone       │  ▲        │  • API 36+: BSSID firmware blocklist
        │ SAFE FALLBACK│ ◀───────────────────┘  │        │
        │  (any band*) │ ───────────────────────┴────────┘  target band strong again
@@ -172,7 +172,7 @@ Android prioritizes networks you manually saved in System Wi-Fi Settings over ap
 <details>
 <summary><strong>Why can Android 11–15 still momentarily touch 2.4 GHz before recovering?</strong></summary>
 
-For continuity, select **5 GHz saja** and **Paksa ketat**. The app keeps the suggestion on 5 GHz and leaves an active connection alone. The manual **Paksa kunci** button may disconnect Wi-Fi. Android and the router can still change bands. A dedicated 5 GHz SSID gives stronger separation when available.
+Choose **Stabil** to avoid automatic interruptions. To prioritize 5 GHz, enable background locking with **5 GHz saja** and **Paksa ketat**. The app only attempts a forced switch when a compatible target was seen within 15 seconds. Android still chooses the connection.
 </details>
 
 <details>

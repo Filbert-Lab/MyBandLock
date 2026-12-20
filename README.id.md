@@ -30,7 +30,7 @@
 **MyBandLock** mengunci HP Android ke Wi-Fi **6 GHz, 5 GHz, atau 2,4 GHz**—per jaringan, baik router tunggal maupun mesh/repeater—ketika semua band memakai nama SSID yang sama. Dibangun dengan Kotlin, Jetpack Compose, dan Material 3, aplikasi ini **100% offline tanpa izin `INTERNET`, tanpa iklan, tanpa telemetri/Crashlytics, dan tanpa root**.
 
 > [!IMPORTANT]
-> MyBandLock memakai [Wi-Fi Suggestion API resmi Android](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Android tetap menentukan koneksi akhir dan MyBandLock selalu membedakan *saran terdaftar* dari *koneksi nyata yang sedang dipakai*. Pada Android 11–15, firmware chip Wi-Fi masih bisa berpindah di dalam SSID yang sama—mode **Stabil (tanpa putus)** menjaga koneksi tetap hidup tanpa memutus game/panggilan, mode **Kunci ketat** memulihkan dengan pelindung anti putus-nyambung saat sinyal target kuat, dan pada **Android 16+ / API 36+** memblokir BSSID band salah langsung di blocklist firmware Android.
+> MyBandLock memakai [Wi-Fi Suggestion API resmi Android](https://developer.android.com/develop/connectivity/wifi/wifi-suggest). Android tetap menentukan koneksi akhir dan MyBandLock selalu membedakan *saran terdaftar* dari *koneksi nyata yang sedang dipakai*.
 
 ## Tangkapan Layar
 
@@ -71,7 +71,7 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
 | --- | --- |
 | **Kunci band per jaringan** | Pilih **6 / 5 GHz** (prioritas 6 GHz lalu 5 GHz), **5 GHz saja**, **6 GHz saja**, atau **2,4 GHz saja** untuk setiap jaringan. |
 | **Mode Stabil (`Stabil (tanpa putus)`)** | Mengunci 5/6 GHz saat menyambung/bangun tanpa pernah memutus paksa Wi-Fi yang sedang aktif di Android 11–15—aman untuk game online, panggilan suara, dan livestream. |
-| **Mode Paksa ketat (`Paksa ketat`)** | Untuk **5 GHz saja**, saran tetap di 5 GHz tanpa memutus koneksi aktif. Android bisa tetap di band lain sampai berpindah atau menyambung ulang. Target ketat lain dapat memicu sambung ulang. |
+| **Mode Paksa ketat (`Paksa ketat`)** | Kunci latar belakang **5 GHz saja** mencoba menyambung ulang meski sinyal lemah. Wi-Fi bisa terputus. Jeda setelah percobaan berturut-turut adalah 1, 3, lalu 10 menit. |
 | **Smart roaming mesh** | Otomatis berpindah antar-router/repeater di band target ketika titik akses lain **≥ +8 dB lebih kuat**, dengan histeresis anti bolak-balik. |
 | **Blokir BSSID firmware Android 16+** | Pada API 36+, memakai `WifiManager.disallowCurrentSuggestedNetwork` (`setBlockingBssidOnly(true)`) agar Android memblokir BSSID band yang salah langsung di `WifiBlocklistMonitor` / firmware Wi-Fi—tanpa izin tambahan. |
 | **Telemetri RF presisi** | Tampilan modern Terang & Gelap OLED ([DESIGN.md](DESIGN.md)) dengan indikator sinyal 4 batang, metrik tabular `MHz` / `dBm` / `Mbps`, BSSID aktif, sumber koneksi (*Saran MyBandLock* vs *Profil Android*), dan tombol cepat **Paksa kunci**. |
@@ -90,7 +90,7 @@ Router dual-band, tri-band (Wi-Fi 6E / 7), dan mesh umumnya menyiarkan **satu na
   │ Mulai │                            │ TERKUNCI │
   └───────┘ ──┐                        │ pin BSSID│ ◀───┐  firmware pindah band:
               │ band target hilang     │          │     │  • Stabil: tetap online (tanpa putus)
-              ▼                        └──────────┘     │  • Paksa ketat: jaga koneksi untuk 5 GHz saja
+              ▼                        └──────────┘     │  • Paksa ketat: coba lagi meski 5 GHz lemah
        ┌──────────────┐   lemah / putus     │  ▲        │  • API 36+: blokir BSSID di firmware
        │FALLBACK AMAN │ ◀───────────────────┘  │        │
        │ (band lain*) │ ───────────────────────┴────────┘  sinyal target kuat kembali
@@ -162,7 +162,7 @@ Android memprioritaskan jaringan yang Anda simpan secara manual dibanding saran 
 <details>
 <summary><strong>Mengapa Android 11–15 masih bisa sesaat menyentuh 2,4 GHz sebelum ditarik kembali?</strong></summary>
 
-Pilih **5 GHz saja** dan **Paksa ketat**. MyBandLock mempertahankan saran 5 GHz tanpa sengaja memutus koneksi aktif. Tombol manual **Paksa kunci** bisa memutus Wi-Fi. Android dan router masih dapat memindahkan band. Jika tersedia, gunakan SSID khusus 5 GHz untuk pemisahan yang lebih kuat.
+Gunakan **Stabil** untuk menghindari pemutusan otomatis. Untuk mengutamakan 5 GHz, pilih **5 GHz saja** dan **Paksa ketat**, lalu aktifkan kunci latar belakang. Aplikasi hanya mencoba pindah jika target yang sesuai terlihat dalam 15 detik terakhir. Android tetap menentukan koneksi.
 </details>
 
 <details>

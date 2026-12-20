@@ -481,9 +481,17 @@ internal class BandViewModel(app: Application) : AndroidViewModel(app) {
             val updated = profile.copy(remembered = true)
             store.saveProfile(updated, password, lockEnabled = true)
             LockEngine.resetNetworkState(ssid)
-            val aps = wifi.cached(180_000L).orEmpty().filter { it.ssid == ssid }
-            val target = LockPolicy.bestTargetAp(aps, -82, updated.targetBand, updated.allowedBssids)?.bssid
-                ?: updated.allowedBssids.firstOrNull()
+            val strictFive = updated.targetBand == TargetBand.FIVE_ONLY && updated.fallbackMode == FallbackMode.STRICT
+            val aps = wifi.cached(if (strictFive) 15_000L else 180_000L).orEmpty().filter {
+                it.ssid == ssid && updated.security in it.supportedForBand
+            }
+            val target = LockPolicy.bestTargetAp(aps, if (strictFive) Int.MIN_VALUE else -82,
+                updated.targetBand, updated.allowedBssids)?.bssid
+                ?: if (strictFive) {
+                    LockEngine.syncService(getApplication(), store.load())
+                    LockEngine.tick(getApplication())
+                    return@perform "Sandi diperbarui. Menunggu hasil pindai 5 GHz."
+                } else updated.allowedBssids.firstOrNull()
             val problem = wifi.forceRepin(updated.ssid, updated.security, password, target ?: return@perform run {
                 wifi.setPinnedSuggestion(updated.ssid, updated.security, password, null, disconnectOld = true)
                     ?: "Sandi diperbarui. Menunggu AP ${updated.targetBand.shortLabel}."

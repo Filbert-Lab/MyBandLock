@@ -21,7 +21,7 @@ internal enum class FallbackMode(val label: String, val description: String) {
     ),
     STRICT(
         "Paksa ketat",
-        "Untuk 5 GHz saja, pertahankan saran 5 GHz tanpa memutus koneksi aktif. Target lain dapat memicu sambung ulang."
+        "Coba sambung ulang ke band pilihan. Wi-Fi bisa terputus sementara."
     )
 }
 
@@ -95,6 +95,17 @@ internal data class PolicyConfig(
     /** True on Android 16+ (API 36+) where BSSID-only firmware blocklisting avoids hard suggestion teardown. */
     val supportsFirmwareBssidBlock: Boolean = false
 ) {
+    fun retryDelayMs(count: Int): Long {
+        if (targetBand != TargetBand.FIVE_ONLY || fallbackMode != FallbackMode.STRICT)
+            return LockPolicy.repinCooldownMs(count, fallbackMode)
+        return when (count) {
+            0 -> 0L
+            1 -> 60_000L
+            2 -> 180_000L
+            else -> 600_000L
+        }
+    }
+
     fun effectiveEntryRssi(strict: Boolean = false): Int {
         val base = if (strict) strictEntryMinRssi else entryMinRssi
         return if (targetBand == TargetBand.TWO_FOUR_ONLY) (base - 3).coerceAtMost(-75) else base
@@ -196,8 +207,8 @@ internal object LockPolicy {
             maxAgeMs = config.roamScanMaxAgeMs
         )
 
-        // A strict 5 GHz profile must never tear down a live link or submit an
-        // unrestricted suggestion. A missing scan is not proof of a lost link.
+        // Keep a live 5 GHz link even if a scan misses it. Only a fresh
+        // approved target can trigger a disruptive strict-mode retry.
         if (config.targetBand == TargetBand.FIVE_ONLY) {
             val live = conn?.takeIf { it.ssid == ssid }
             val current = live?.bssid?.lowercase()
@@ -208,7 +219,9 @@ internal object LockPolicy {
                     aps.none { it.bssid.equals(id, true) && it.band != Band.FIVE }
             }
             if (live != null || config.fallbackMode == FallbackMode.STRICT) {
-                val fresh = bestTargetAp(aps, config.keepMinRssi, config.targetBand,
+                val strict = config.fallbackMode == FallbackMode.STRICT
+                val floor = if (strict) Int.MIN_VALUE else config.keepMinRssi
+                val fresh = bestTargetAp(aps, floor, config.targetBand,
                     normalizedAllowed, config.freshScanMaxAgeMs)
                 val target = when {
                     onFive && allowed -> current
@@ -220,16 +233,39 @@ internal object LockPolicy {
                     else -> previous
                 }
                 val matched = onFive && allowed
+                val stableSince = if (matched) state.stableOnPinSince ?: now else null
+                val reset = stableSince != null && now - stableSince >= config.strictStableResetMs
+                val wrongBand = strict && current != null && live != null &&
+                    band(live.frequency) in setOf(Band.LOW, Band.SIX) && live.viaSuggestion != false
+                val cooling = wrongBand && state.lastRepinAt != null &&
+                    now - state.lastRepinAt < config.retryDelayMs(state.repinCount)
                 val next = NetworkLockState(
+                    lastRepinAt = if (reset) null else state.lastRepinAt,
+                    repinCount = if (reset) 0 else state.repinCount,
+                    waitingCooldown = cooling,
+                    wrongBandSince = if (cooling) state.wrongBandSince ?: now else null,
                     pinnedBssid = target,
                     hasConnectedOnce = state.hasConnectedOnce,
                     totalRepins = state.totalRepins,
                     authFailureCount = state.authFailureCount,
-                    stableOnPinSince = if (matched) state.stableOnPinSince ?: now else null,
+                    stableOnPinSince = stableSince,
                     savedCopyBlocking = live != null && !matched && live.viaSuggestion == false,
                     borderlineSignal = live != null && !matched,
-                    needsFreshScan = !matched && fresh == null && target == null
+                    needsFreshScan = !matched && fresh == null && (target == null ||
+                        (strict && !cooling && (wrongBand || conn == null)))
                 )
+                if (wrongBand && !cooling && fresh != null && target != null && target != current) {
+                    return LockDecision(
+                        LockAction.ForceRepin(target, blockWrongBssidSeconds = 60),
+                        next.copy(
+                            lastRepinAt = now,
+                            repinCount = state.repinCount + 1,
+                            totalRepins = state.totalRepins + 1,
+                            repinPendingSince = now,
+                            borderlineSignal = false
+                        )
+                    )
+                }
                 val action = if (target != null && target != previous) LockAction.Pin(target) else LockAction.None
                 return LockDecision(action, next)
             }

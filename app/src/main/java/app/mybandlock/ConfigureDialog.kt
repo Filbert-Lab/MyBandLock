@@ -97,7 +97,7 @@ internal fun ConfigureDialog(
                     )
                     Hint(
                         if (draft.targetBand == TargetBand.FIVE_ONLY && draft.fallbackMode == FallbackMode.STRICT)
-                            "Hanya menyarankan 5 GHz. Jika Android pindah band, koneksi tetap dijaga sampai Android beralih atau menyambung ulang."
+                            "Kunci latar belakang mencoba kembali ke 5 GHz meski sinyal lemah. Wi-Fi bisa terputus. Jika gagal, percobaan dijeda 1, 3, lalu 10 menit. Android tetap menentukan koneksi."
                         else draft.fallbackMode.description
                     )
                 }
